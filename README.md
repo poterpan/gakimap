@@ -21,8 +21,10 @@ node tools/check.mjs   # 用無頭 Chrome 跑手機、深連結、寬螢幕的�
 
 Cloudflare Workers（靜態檔案 + 一支小 Worker），由 Cloudflare 連到這個 repo 自動建置，不從本機部署：
 
-- 推到 `main` → 正式站（gakimap.com）
-- 推到其他分支（平常用 `preview`）→ 預覽網址
+- 合併到 `main` → 正式站（gakimap.com）
+- 其他分支 → 各自的預覽網址（`<分支名>-gakimap.poterpan.workers.dev`，分支名裡的 `/` 會變成 `-`）
+
+每個改動開自己的功能分支（例如 `feat/logo`），在預覽網址看過後開 PR 合併。
 
 Cloudflare 上的建置設定：建置指令 `npm run build`，部署指令 `npx wrangler deploy`。Node 版本看 `.nvmrc`。
 要在本機用和線上相同的方式跑（含 `/v/*` 的連結預覽）：`npm run worker:dev`。
