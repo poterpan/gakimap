@@ -29,12 +29,15 @@ export async function loadFeed() {
       const group = v.tier === 'author_endorsed' || v.tier === 'author_visited' ? 'lala' : v.tier === 'author_saved' ? 'want' : 'crowd';
       // a "quote" that only repeats the shop name says nothing
       const quotes = v.quotes.filter((q) => q.text.replace(/\s/g, '').length >= v.name.replace(/\s/g, '').length + 3);
+      // counts are rendered as HTML: make sure they are numbers whatever the feed says
+      const num = (x) => Number(x) || 0;
+      const community = { ...v.community, recommenders: num(v.community?.recommenders), recommendations: num(v.community?.recommendations), negative: num(v.community?.negative), items: v.community?.items || [] };
       return {
-        ...v, group, quotes,
-        status: v.author.visited ? `${who}吃過` : v.author.recommends ? `${who}推薦` : group === 'want' ? `${who}想去` : `${v.community.recommenders} 位網友推薦`,
+        ...v, community, group, quotes,
+        status: v.author.visited ? `${who}吃過` : v.author.recommends ? `${who}推薦` : group === 'want' ? `${who}想去` : `${community.recommenders} 位網友推薦`,
         area: district(v.address),
         cat: v.category === '其他美食' ? '' : v.category.split('・')[0],
-        dishes: [...new Set([...(v.items || []), ...(v.community.items || [])])],
+        dishes: [...new Set([...(v.items || []), ...community.items])],
         quote: quotes[0] || null,
         gmaps: v.place_id
           ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name)}&query_place_id=${v.place_id}`

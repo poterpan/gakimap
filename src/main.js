@@ -74,7 +74,7 @@ function renderList() {
   $('#l-sub').textContent = `地圖畫面內的店・資料 ${updated} 更新`;
   $('#sorts').innerHTML = Object.entries(SORTS).map(([k, t]) => `<button data-sort="${k}" aria-selected="${k === sort}">${t}</button>`).join('');
   const num = (v) => sort === 'crowd' ? (v.community.recommenders ? `<b>${v.community.recommenders}</b>人推` : '')
-    : sort === 'fresh' ? (v.last_seen ? v.last_seen.slice(5, 10).replace('-', '/') : '') : fmtKm(v.d);
+    : sort === 'fresh' ? (v.last_seen ? esc(v.last_seen.slice(5, 10).replace('-', '/')) : '') : fmtKm(v.d);
   $('#l-rows').innerHTML = (rows.length ? rows.map((v) => `
     <button class="item ${v.id === cur ? 'on' : ''}" data-id="${esc(v.id)}">
       <h2>${esc(v.name)}</h2><span class="num">${num(v)}</span>
@@ -143,7 +143,7 @@ async function openInfo(id, push = true) {
     </div>
     <div class="isec"><h3>${esc(who)}寫了什麼${mine.length ? `・${mine.length} 則` : ''}</h3>${mine.length ? mine.map((p) => `
       <div class="post ${p.about ? '' : 'ctx'}">
-        <div class="when">${p.date.replaceAll('-', '/')}・${p.type === 'post' ? '貼文' : '留言回覆'}</div>
+        <div class="when">${esc(p.date.replaceAll('-', '/'))}・${p.type === 'post' ? '貼文' : '留言回覆'}</div>
         <div class="txt ${p.text.length > 170 ? 'clip' : ''}">${mark(p.text)}</div>
         <div class="acts">${p.text.length > 170 ? '<button data-more>展開全文</button>' : ''}<a href="${href(p.url)}" target="_blank" rel="noopener">在 Threads 開啟 ↗</a></div>
       </div>`).join('')
