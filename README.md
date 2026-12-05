@@ -17,10 +17,21 @@ npm run preview -- --port 8770
 node tools/check.mjs   # 用無頭 Chrome 跑手機、深連結、寬螢幕的檢查（需要先 preview）
 ```
 
+## 部署
+
+Cloudflare Pages 的 Git 整合，不從本機部署：
+
+- 推到 `main` → 正式站（gakimap.com）
+- 推到 `preview` → 預覽網址
+
+Pages 專案的建置設定：建置指令 `npm run build`，輸出目錄 `dist`。Node 版本看 `.nvmrc`。
+要在本機用和 Pages 相同的方式跑（含 `/v/*` 的連結預覽）：`npm run pages:dev`。
+
 ## 結構
 
 - `src/data.js`　讀 feed、整理成畫面要的形狀
 - `src/map.js`　地圖與底圖配色
 - `src/main.js`　畫面與互動
 - `src/style.css`　樣式
-- `public/_redirects`　讓 `/v/*` 在靜態主機上回到同一頁
+- `functions/v/[id].js`　Pages Function：店家網址被分享時，把店名寫進預覽用的標籤
+- `wrangler.jsonc`　Pages 專案設定

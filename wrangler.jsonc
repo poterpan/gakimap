@@ -1,15 +1,8 @@
 {
+  // Cloudflare Pages project. Deploys come from the Git integration (push to main = production,
+  // push to preview = preview URL); this file only pins the settings the build needs.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "gakimap",
-  "main": "worker/index.js",
-  "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    // any path that is not a file gets index.html; /v/* goes through the Worker first for link previews
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/v/*"]
-  },
-  "routes": [{ "pattern": "gakimap.com", "custom_domain": true }],
-  "observability": { "enabled": true }
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01"
 }
