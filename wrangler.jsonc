@@ -10,8 +10,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/v/*"]
   },
-  // production on gakimap.com; a branch build is served at <branch>.gakimap.com and on workers.dev
-  "routes": [{ "pattern": "gakimap.com", "custom_domain": true, "previews_enabled": true }],
+  // gakimap.com is production only; branch builds get a workers.dev URL (preview_urls below)
+  "routes": [{ "pattern": "gakimap.com", "custom_domain": true, "previews_enabled": false }],
   "preview_urls": true,
   "observability": { "enabled": true },
   // needed for `wrangler preview`, which Cloudflare runs for every branch other than main

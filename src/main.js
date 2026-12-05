@@ -159,7 +159,7 @@ async function openInfo(id, push = true) {
 }
 function closeLayers(push = true) {
   document.querySelectorAll('.layer').forEach((l) => l.classList.remove('on'));
-  document.title = `${SITE}｜吃過的人說了算`;
+  document.title = `${SITE}｜脆友幫你吃`;
   if (push && location.pathname !== '/') history.pushState(null, '', '/');
 }
 function route() {

@@ -1,6 +1,6 @@
 # 餓鬼地圖
 
-把 Threads 上有人真的吃過、推薦過的店放上地圖。看他們原本怎麼說，一鍵開 Google Maps。
+把脆友真的吃過、推薦過的店放上地圖。看他們原本怎麼說，一鍵開 Google Maps。
 
 - 資料：只讀公開的 [lala-food-feed](https://poterpan.github.io/lala-food-feed/) `v1/`，瀏覽器直接抓，網站本身不存資料。
 - 地圖：MapLibre GL JS，底圖 OpenFreeMap（© OpenStreetMap contributors）。
