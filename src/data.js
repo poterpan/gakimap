@@ -1,0 +1,77 @@
+// Reads the public lala-food-feed (v1) and shapes it for the UI.
+const FEED = 'https://poterpan.github.io/lala-food-feed/v1/';
+
+// Display names of the accounts we collect. One for now; the UI is written for several.
+const WHO = { zeke_6973: '拉拉熊' };
+
+export const GROUPS = { lala: '吃過', want: '想去', crowd: '網友推薦' };
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Only https links from the feed ever reach an href.
+export const href = (u) => (/^https:\/\//.test(u || '') ? esc(u) : '#');
+
+const get = async (name) => {
+  const r = await fetch(FEED + name);
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  return r.json();
+};
+
+const district = (address) => address.match(/[市縣]([^\d市縣]{1,3}?[區鄉鎮市])/)?.[1] || '';
+
+export async function loadFeed() {
+  const [raw, meta] = await Promise.all([get('venues.json'), get('meta.json')]);
+  const account = meta.source_account;
+  const who = WHO[account] || `@${account}`;
+  const venues = raw
+    .filter((v) => v.tier !== 'mentioned' && v.lat && v.lng)
+    .map((v) => {
+      const group = v.tier === 'author_endorsed' || v.tier === 'author_visited' ? 'lala' : v.tier === 'author_saved' ? 'want' : 'crowd';
+      // a "quote" that only repeats the shop name says nothing
+      const quotes = v.quotes.filter((q) => q.text.replace(/\s/g, '').length >= v.name.replace(/\s/g, '').length + 3);
+      return {
+        ...v, group, quotes,
+        status: v.author.visited ? `${who}吃過` : v.author.recommends ? `${who}推薦` : group === 'want' ? `${who}想去` : `${v.community.recommenders} 位網友推薦`,
+        area: district(v.address),
+        cat: v.category === '其他美食' ? '' : v.category.split('・')[0],
+        dishes: [...new Set([...(v.items || []), ...(v.community.items || [])])],
+        quote: quotes[0] || null,
+        gmaps: v.place_id
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name)}&query_place_id=${v.place_id}`
+          : v.maps_url,
+      };
+    });
+  return { venues, meta, account, who };
+}
+
+let posts;
+export const loadPosts = () => (posts ||= get('posts.json'));
+
+export function km(a, b) {
+  const R = 6371, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+export const fmtKm = (d) => (d < 1 ? `${Math.max(1, Math.round(d * 100)) * 10} 公尺` : `${d.toFixed(d < 10 ? 1 : 0)} 公里`);
+
+const median = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1];
+
+// The cities worth a spot in the header: enough shops, and a centre taken from where the shops are.
+export function cityIndex(venues, max = 8) {
+  const by = {};
+  for (const v of venues) if (v.city && v.city !== '其他') (by[v.city] ||= []).push(v);
+  return Object.entries(by).sort((a, b) => b[1].length - a[1].length).slice(0, max)
+    .map(([name, vs]) => ({ name, center: [median(vs.map((v) => v.lng)), median(vs.map((v) => v.lat))] }));
+}
+
+// Districts, for search: 中山區 / 台北市 / 51 家
+export function areaIndex(venues) {
+  const m = new Map();
+  for (const v of venues) {
+    if (!v.area) continue;
+    const k = v.city + v.area;
+    (m.get(k) || m.set(k, { k, city: v.city, area: v.area, vs: [] }).get(k)).vs.push(v);
+  }
+  return m;
+}

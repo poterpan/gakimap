@@ -1,0 +1,270 @@
+import './style.css';
+import { loadFeed, loadPosts, cityIndex, areaIndex, km, fmtKm, esc, href, GROUPS } from './data.js';
+import { makeMap } from './map.js';
+
+const $ = (s) => document.querySelector(s);
+const SITE = '餓鬼地圖';
+const SORTS = { near: '最近', crowd: '最多人推薦', fresh: '最近被提到' };
+const wide = matchMedia('(min-width: 900px)');
+// Room the overlays take on a phone; on a wide screen the panel sits beside the map.
+const pad = () => (wide.matches ? { top: 0, bottom: 0 } : { top: 150, bottom: 330 });
+
+let feed;
+try {
+  feed = await loadFeed();
+} catch (e) {
+  $('#rail').innerHTML = `<article class="card empty"><h2>資料暫時讀不到</h2><p>請稍後重新整理。（${esc(e.message)}）</p></article>`;
+  throw e;
+}
+const { venues: all, meta, account, who } = feed;
+const byId = new Map(all.map((v) => [v.id, v]));
+const cities = cityIndex(all);
+const areas = areaIndex(all);
+const areaList = [...areas.values()].sort((a, b) => b.vs.length - a.vs.length);
+const updated = meta.generated_at.slice(5, 10).replace('-', '/');
+
+let on = new Set(['lala', 'want']), sort = 'near', rows = [], cur = null, city = cities[0].name, lock = false;
+
+const tagOf = (v) => `<span class="tag ${v.group === 'lala' ? '' : v.group}">${esc(v.status)}</span>`;
+const where = (v, withCity) => [withCity && v.city.slice(0, 2), v.area || (!withCity && v.city), v.cat].filter(Boolean).map(esc).join('・');
+const inView = (v, slack = 0) => {
+  const p = map.project([v.lng, v.lat]), c = map.getContainer(), d = pad();
+  return p.x >= slack && p.x <= c.clientWidth - slack && p.y >= d.top - 20 + slack && p.y <= c.clientHeight - d.bottom + 30 - slack;
+};
+
+// ---------- the list is whatever the map is showing
+function refresh() {
+  const c = map.getCenter();
+  rows = all.filter((v) => on.has(v.group) && inView(v)).map((v) => ({ ...v, d: km({ lat: c.lat, lng: c.lng }, v) }));
+  rows.sort(sort === 'crowd' ? (a, b) => b.community.recommenders - a.community.recommenders || a.d - b.d
+    : sort === 'fresh' ? (a, b) => (b.last_seen || '').localeCompare(a.last_seen || '') || a.d - b.d
+    : (a, b) => a.d - b.d);
+  const tally = {};
+  for (const v of rows) tally[v.city] = (tally[v.city] || 0) + 1;
+  const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+  if (top && cities.some((x) => x.name === top[0])) city = top[0];
+  if (!rows.some((v) => v.id === cur)) cur = rows[0]?.id || null;
+  render();
+}
+
+function render() {
+  $('#cities').innerHTML = cities.map(({ name }) => `<button data-c="${esc(name)}" aria-selected="${name === city}">${name.slice(0, 2)}<sup>${all.filter((v) => v.city === name && on.has(v.group)).length}</sup></button>`).join('');
+  const sel = $('#cities [aria-selected=true]');
+  if (sel) $('#cities').scrollLeft = sel.offsetLeft - 18;
+  $('#bar').innerHTML = Object.entries(GROUPS).map(([g, t]) => `<button data-g="${g}" aria-pressed="${on.has(g)}">${t}</button>`).join('') + `<button id="list-open">清單<span>${rows.length}</span></button>`;
+  $('#rail').innerHTML = rows.length ? rows.slice(0, 40).map((v) => `
+    <article class="card ${v.id === cur ? 'on' : ''}" data-id="${esc(v.id)}">
+      ${tagOf(v)}
+      <h2>${esc(v.name)}</h2>
+      <div class="meta">${where(v)}</div>
+      ${v.quote ? `<p class="q">「${esc(v.quote.text)}」</p>` : v.dishes.length ? `<p class="q dish">必點　<b>${esc(v.dishes.slice(0, 4).join('、'))}</b></p>` : ''}
+      <div class="go"><a href="${href(v.gmaps)}" target="_blank" rel="noopener">GOOGLE MAPS →</a><button class="alt" data-info="${esc(v.id)}">看原文</button></div>
+    </article>`).join('')
+    : `<article class="card empty"><h2>這一帶還沒有店</h2><p>把地圖縮小一點，或打開「網友推薦」。</p></article>`;
+  lock = true;
+  const card = cur && document.querySelector(`.card[data-id="${CSS.escape(cur)}"]`);
+  $('#rail').scrollLeft = card ? card.offsetLeft - 18 : 0;
+  setTimeout(() => (lock = false), 150);
+  map.select(cur);
+  if (wide.matches || $('#list').classList.contains('on')) renderList();
+}
+
+function renderList() {
+  $('#l-title').innerHTML = `${city.slice(0, 2)}・這一帶<sup>${rows.length} 家</sup>`;
+  $('#l-sub').textContent = `地圖畫面內的店・資料 ${updated} 更新`;
+  $('#sorts').innerHTML = Object.entries(SORTS).map(([k, t]) => `<button data-sort="${k}" aria-selected="${k === sort}">${t}</button>`).join('');
+  const num = (v) => sort === 'crowd' ? (v.community.recommenders ? `<b>${v.community.recommenders}</b>人推` : '')
+    : sort === 'fresh' ? (v.last_seen ? v.last_seen.slice(5, 10).replace('-', '/') : '') : fmtKm(v.d);
+  $('#l-rows').innerHTML = (rows.length ? rows.map((v) => `
+    <button class="item ${v.id === cur ? 'on' : ''}" data-id="${esc(v.id)}">
+      <h2>${esc(v.name)}</h2><span class="num">${num(v)}</span>
+      <span class="meta">${tagOf(v)}${where(v)}</span>
+      ${v.quote ? `<span class="q">「${esc(v.quote.text)}」</span>` : ''}
+    </button>`).join('') : `<p class="none">這一帶還沒有店。移動地圖，或打開更多類別。</p>`)
+    + `<p class="foot">整理自 @${esc(account)} 在 Threads 的公開貼文與留言。<br>地圖 © OpenStreetMap contributors・OpenFreeMap</p>`;
+}
+
+// Highlight a venue; move the map only if its dot is out of sight.
+function focus(id) {
+  if (!id) return;
+  cur = id;
+  const v = byId.get(id);
+  document.querySelectorAll('.card, .item').forEach((c) => c.classList.toggle('on', c.dataset.id === id));
+  map.select(id);
+  if (!inView(v, 24)) map.easeTo({ center: [v.lng, v.lat], duration: 450 });
+}
+function scrollToCard(id) {
+  const card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+  if (!card) return;
+  lock = true;
+  $('#rail').scrollTo({ left: card.offsetLeft - 18, behavior: 'smooth' });
+  setTimeout(() => (lock = false), 600);
+}
+// Jump somewhere and rebuild the list from the new view.
+const jump = (fn) => fn({ refresh: true });
+function showVenue(v, zoom = 15.5) {
+  if (!on.has(v.group)) { on.add(v.group); map.showGroups(on); }
+  cur = v.id;
+  jump((ev) => map.jumpTo({ center: [v.lng, v.lat], zoom: Math.max(map.getZoom(), zoom) }, ev));
+}
+
+let tm;
+$('#rail').addEventListener('scroll', () => {
+  if (lock) return;
+  clearTimeout(tm);
+  tm = setTimeout(() => {
+    const rail = $('#rail'), x = rail.scrollLeft + 18;
+    const card = [...rail.children].reduce((b, c) => (Math.abs(c.offsetLeft - x) < Math.abs(b.offsetLeft - x) ? c : b));
+    if (card.dataset.id && card.dataset.id !== cur) focus(card.dataset.id);
+  }, 90);
+});
+
+// ---------- info card: what was actually written, readable in-page; one URL per venue
+const urlOf = (id) => `/v/${encodeURIComponent(id)}`;
+async function openInfo(id, push = true) {
+  const v = byId.get(id), c = v.community;
+  const posts = await loadPosts();
+  const names = [...new Set([v.name, ...Object.keys(v.names_in_threads || {})])].filter((n) => n.length > 1).sort((a, b) => b.length - a.length);
+  const mark = (t) => names.reduce((h, n) => h.split(esc(n)).join(`\u0001${esc(n)}\u0002`), esc(t)).replaceAll('\u0001', '<mark>').replaceAll('\u0002', '</mark>');
+  const seen = new Set();
+  const mine = posts.filter((p) => p.venue_ids.includes(id) && p.url.includes(`@${account}/`))
+    .map((p) => ({ ...p, about: p.about_venue_ids.includes(id) }))
+    .filter((p) => p.about || names.some((n) => p.text.includes(n)))
+    .sort((a, b) => b.about - a.about || b.date.localeCompare(a.date))
+    .filter((p) => !seen.has(p.text) && seen.add(p.text));
+  const others = [...new Set(v.sources.map((u) => u.match(/@([^/]+)\/post/)?.[1]).filter((h) => h && h !== account))];
+  const link = (h) => v.sources.find((u) => u.includes(`@${h}/`));
+  $('#i-body').innerHTML = `
+    <div class="ihead">
+      <div class="rowx">${tagOf(v)}<span class="btns"><button class="close" data-share="${esc(v.id)}">分享</button><button class="close" data-close>關閉</button></span></div>
+      <h1>${esc(v.name)}</h1>
+      <p class="meta">${where(v, true)}<br>${esc(v.address)}</p>
+      <a class="go" href="${href(v.gmaps)}" target="_blank" rel="noopener">GOOGLE MAPS →</a>
+    </div>
+    <div class="isec"><h3>${esc(who)}寫了什麼${mine.length ? `・${mine.length} 則` : ''}</h3>${mine.length ? mine.map((p) => `
+      <div class="post ${p.about ? '' : 'ctx'}">
+        <div class="when">${p.date.replaceAll('-', '/')}・${p.type === 'post' ? '貼文' : '留言回覆'}</div>
+        <div class="txt ${p.text.length > 170 ? 'clip' : ''}">${mark(p.text)}</div>
+        <div class="acts">${p.text.length > 170 ? '<button data-more>展開全文</button>' : ''}<a href="${href(p.url)}" target="_blank" rel="noopener">在 Threads 開啟 ↗</a></div>
+      </div>`).join('')
+      : `<p class="quiet">${v.group === 'want' ? `${esc(who)}把這家存進了想去清單，還沒有發文提到。` : v.group === 'crowd' ? `這家是留言區網友提到的，${esc(who)}還沒有寫到。` : `${esc(who)}提過這家，但沒有留下可引用的原文。`}</p>`}</div>
+    ${v.dishes.length ? `<div class="isec"><h3>被點名的品項</h3><div class="dishes">${v.dishes.slice(0, 8).map((d) => `<span>${esc(d)}</span>`).join('')}</div></div>` : ''}
+    ${c.recommenders || c.negative || others.length ? `<div class="isec"><h3>留言區</h3>
+      <div class="big">${c.recommenders ? `<div><b>${c.recommenders}</b>位網友推薦</div>` : ''}${c.negative ? `<div><b>${c.negative}</b>則保留意見</div>` : ''}${!c.recommenders && !c.negative ? `<div><b>${others.length}</b>位網友提到或詢問</div>` : ''}</div>
+      ${others.length ? `<div class="who">${others.slice(0, 14).map((h) => `<a href="${href(link(h))}" target="_blank" rel="noopener">@${esc(h)} ↗</a>`).join('')}</div><p class="note">提到這家店的網友，不一定是推薦。點帳號到 Threads 看留言。</p>` : ''}</div>` : ''}`;
+  $('#i-body').scrollTop = 0;
+  $('#info').classList.add('on');
+  document.title = `${v.name}｜${SITE}`;
+  if (push && location.pathname !== urlOf(id)) history.pushState({ v: id }, '', urlOf(id));
+}
+function closeLayers(push = true) {
+  document.querySelectorAll('.layer').forEach((l) => l.classList.remove('on'));
+  document.title = `${SITE}｜留學生吃過的台灣`;
+  if (push && location.pathname !== '/') history.pushState(null, '', '/');
+}
+function route() {
+  const id = location.pathname.startsWith('/v/') && decodeURIComponent(location.pathname.slice(3).replace(/\/$/, ''));
+  const v = id && byId.get(id);
+  if (!v) return closeLayers(false);
+  showVenue(v);
+  openInfo(v.id, false);
+}
+addEventListener('popstate', route);
+
+function toast(text) {
+  const t = $('#toast');
+  t.textContent = text; t.classList.add('on');
+  clearTimeout(toast.tm); toast.tm = setTimeout(() => t.classList.remove('on'), 2200);
+}
+async function share(v) {
+  const url = location.origin + urlOf(v.id), title = `${v.name}｜${SITE}`;
+  try {
+    if (navigator.share) await navigator.share({ title, url });
+    else { await navigator.clipboard.writeText(url); toast('已複製連結'); }
+  } catch (e) { if (e.name !== 'AbortError') toast('沒能分享，請手動複製網址'); }
+}
+
+// ---------- search: shops and districts
+const norm = (s) => s.toLowerCase().replace(/\s/g, '');
+function renderFind() {
+  const q = norm($('#q').value);
+  const areaBtn = (a) => `<button data-area="${esc(a.k)}"><b>${esc(a.area)}</b><span>${esc(a.city)}・${a.vs.length} 家</span></button>`;
+  if (!q) { $('#f-rows').innerHTML = `<div class="fsec">店最多的地區</div><div class="areas">${areaList.slice(0, 12).map(areaBtn).join('')}</div>`; return; }
+  const as = areaList.filter((a) => norm(a.city + a.area).includes(q)).slice(0, 6);
+  const vs = all.filter((v) => norm(v.name).includes(q) || Object.keys(v.names_in_threads || {}).some((n) => norm(n).includes(q)) || v.dishes.some((d) => norm(d).includes(q)) || norm(v.category).includes(q)).slice(0, 40);
+  $('#f-rows').innerHTML = (as.length ? `<div class="fsec">地區</div><div class="areas">${as.map(areaBtn).join('')}</div>` : '')
+    + (vs.length ? `<div class="fsec">店家</div>${vs.map((v) => `<button class="item" data-find="${esc(v.id)}"><h2>${esc(v.name)}</h2><span class="num"></span><span class="meta">${tagOf(v)}${where(v, true)}</span></button>`).join('')}` : '')
+    || `<p class="none">找不到「${esc($('#q').value)}」。試試店名的一部分，或地區名，例如「中山」。</p>`;
+}
+$('#q').addEventListener('input', renderFind);
+
+// ---------- my location: only when asked
+function locate() {
+  if (!navigator.geolocation) return toast('這個瀏覽器不提供定位');
+  $('#locate').classList.add('busy');
+  navigator.geolocation.getCurrentPosition((p) => {
+    $('#locate').classList.remove('busy');
+    const at = [p.coords.longitude, p.coords.latitude];
+    map.setUser(at);
+    cur = null;
+    jump((ev) => map.jumpTo({ center: at, zoom: Math.max(map.getZoom(), 14.5) }, ev));
+  }, (e) => {
+    $('#locate').classList.remove('busy');
+    toast(e.code === 1 ? '沒有定位權限，可以到瀏覽器設定打開' : '暫時抓不到位置');
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+}
+
+// ---------- map
+const map = await makeMap('map', all, {
+  center: cities[0].center, zoom: 13.6,
+  onPick: (id) => {
+    if (!rows.some((v) => v.id === id)) { cur = id; refresh(); }
+    focus(id);
+    if (wide.matches) openInfo(id); else scrollToCard(id);
+  },
+});
+map.setPadding({ ...pad(), left: 0, right: 0 });
+map.showGroups(on);
+// A finger on the map, or an explicit jump, rebuilds the list. Swiping cards does not.
+map.on('moveend', (e) => { if (e.originalEvent) cur = null; if (e.originalEvent || e.refresh) refresh(); });
+wide.addEventListener('change', () => { map.setPadding({ ...pad(), left: 0, right: 0 }); map.resize(); refresh(); });
+refresh();
+route();
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) {
+    const card = !e.target.closest('a') && e.target.closest('.card[data-id]');
+    if (card) openInfo(card.dataset.id);
+    return;
+  }
+  const d = t.dataset;
+  if (d.info) openInfo(d.info);
+  else if (d.share) share(byId.get(d.share));
+  else if ('more' in d) { t.closest('.post').querySelector('.txt').classList.remove('clip'); t.remove(); }
+  else if (d.c) { city = d.c; cur = null; jump((ev) => map.jumpTo({ center: cities.find((x) => x.name === city).center, zoom: 13 }, ev)); }
+  else if (d.g) { on.has(d.g) && on.size > 1 ? on.delete(d.g) : on.add(d.g); map.showGroups(on); refresh(); }
+  else if (t.id === 'locate') locate();
+  else if (t.id === 'list-open') { renderList(); $('#l-rows').scrollTop = 0; $('#list').classList.add('on'); }
+  else if (t.id === 'find-open') { $('#q').value = ''; renderFind(); $('#find').classList.add('on'); setTimeout(() => $('#q').focus(), 320); }
+  else if ('close' in d) closeLayers();
+  else if (d.sort) { sort = d.sort; cur = null; refresh(); $('#l-rows').scrollTop = 0; }
+  else if (d.area) {
+    const a = areas.get(d.area);
+    if (!a.vs.some((v) => on.has(v.group))) { on = new Set(Object.keys(GROUPS)); map.showGroups(on); }
+    const vs = a.vs.filter((v) => on.has(v.group));
+    const b = vs.reduce((b, v) => [Math.min(b[0], v.lng), Math.min(b[1], v.lat), Math.max(b[2], v.lng), Math.max(b[3], v.lat)], [180, 90, -180, -90]);
+    closeLayers(); cur = null;
+    jump((ev) => map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 36, maxZoom: 15.5, duration: 0 }, ev));
+  }
+  else if (d.find) { closeLayers(); showVenue(byId.get(d.find)); if (wide.matches) openInfo(d.find); }
+  else if (d.id && t.classList.contains('item')) {
+    if (wide.matches) { focus(d.id); openInfo(d.id); }
+    else { closeLayers(); focus(d.id); scrollToCard(d.id); }
+  }
+});
+// wide screens: pointing at a row shows where it is
+$('#l-rows').addEventListener('mouseover', (e) => { const it = e.target.closest('.item'); if (it) map.select(it.dataset.id); });
+$('#l-rows').addEventListener('mouseleave', () => map.select(cur));
+
+window.__gaki = { ready: true, rows: () => rows.map((v) => v.name), cur: () => byId.get(cur)?.name, city: () => city, find: (n) => all.find((v) => v.name.includes(n))?.id };
