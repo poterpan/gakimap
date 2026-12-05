@@ -3,6 +3,8 @@
 // about it are written into the page's meta tags here.
 const FEED = 'https://poterpan.github.io/lala-food-feed/v1/venues.json';
 const SITE = '餓鬼地圖';
+// Whose word it is. One source for now; when the feed carries several, read it per venue.
+const WHO = '拉拉熊';
 const TTL = 15 * 60 * 1000;
 let memo = { at: 0, byId: null };
 
@@ -18,7 +20,7 @@ async function venues() {
     const quote = (v.quotes || []).map((q) => q.text).find((t) => t.length >= v.name.length + 3);
     byId.set(String(v.id), {
       name: v.name,
-      desc: [what && `留學生${what}`, n && `${n} 位網友推薦`, v.city, quote && `「${quote}」`].filter(Boolean).join('・').slice(0, 110),
+      desc: [what && `${WHO}${what}`, n && `${n} 位網友推薦`, v.city, quote && `「${quote}」`].filter(Boolean).join('・').slice(0, 110),
     });
   }
   memo = { at: Date.now(), byId };
