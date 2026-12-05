@@ -1,4 +1,4 @@
-// Pages Function for /v/<id>. Everything else is served as static files.
+// Runs only for /v/<id> (see wrangler.jsonc). Everything else is served as static files.
 // Link previews (Threads, LINE, ...) don't run JavaScript, so the shop's name and a line
 // about it are written into the page's meta tags here.
 const FEED = 'https://poterpan.github.io/lala-food-feed/v1/venues.json';
@@ -25,19 +25,22 @@ async function venues() {
   return byId;
 }
 
-export async function onRequest({ request, env, params }) {
-  const url = new URL(request.url);
-  const page = await env.ASSETS.fetch(new URL('/', url));
-  let v;
-  try { v = (await venues()).get(decodeURIComponent(params.id)); } catch { /* preview falls back to the site's own */ }
-  if (!v) return page;
-  const title = `${v.name}｜${SITE}`;
-  const set = (content) => ({ element: (e) => e.setAttribute('content', content) });
-  return new HTMLRewriter()
-    .on('title', { element: (e) => e.setInnerContent(title) })
-    .on('meta[property="og:title"]', set(title))
-    .on('meta[property="og:description"]', set(v.desc))
-    .on('meta[name="description"]', set(v.desc))
-    .on('meta[property="og:url"]', set(url.origin + url.pathname))
-    .transform(page);
-}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const page = await env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers }));
+    const id = url.pathname.match(/^\/v\/([^/]+)\/?$/)?.[1];
+    let v;
+    try { v = id && (await venues()).get(decodeURIComponent(id)); } catch { /* preview falls back to the site's own */ }
+    if (!v) return page;
+    const title = `${v.name}｜${SITE}`;
+    const set = (content) => ({ element: (e) => e.setAttribute('content', content) });
+    return new HTMLRewriter()
+      .on('title', { element: (e) => e.setInnerContent(title) })
+      .on('meta[property="og:title"]', set(title))
+      .on('meta[property="og:description"]', set(v.desc))
+      .on('meta[name="description"]', set(v.desc))
+      .on('meta[property="og:url"]', set(url.origin + url.pathname))
+      .transform(page);
+  },
+};

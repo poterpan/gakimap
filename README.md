@@ -19,13 +19,13 @@ node tools/check.mjs   # 用無頭 Chrome 跑手機、深連結、寬螢幕的�
 
 ## 部署
 
-Cloudflare Pages 的 Git 整合，不從本機部署：
+Cloudflare Workers（靜態檔案 + 一支小 Worker），由 Cloudflare 連到這個 repo 自動建置，不從本機部署：
 
 - 推到 `main` → 正式站（gakimap.com）
-- 推到 `preview` → 預覽網址
+- 推到其他分支（平常用 `preview`）→ 預覽網址
 
-Pages 專案的建置設定：建置指令 `npm run build`，輸出目錄 `dist`。Node 版本看 `.nvmrc`。
-要在本機用和 Pages 相同的方式跑（含 `/v/*` 的連結預覽）：`npm run pages:dev`。
+Cloudflare 上的建置設定：建置指令 `npm run build`，部署指令 `npx wrangler deploy`。Node 版本看 `.nvmrc`。
+要在本機用和線上相同的方式跑（含 `/v/*` 的連結預覽）：`npm run worker:dev`。
 
 ## 結構
 
@@ -33,5 +33,5 @@ Pages 專案的建置設定：建置指令 `npm run build`，輸出目錄 `dist`
 - `src/map.js`　地圖與底圖配色
 - `src/main.js`　畫面與互動
 - `src/style.css`　樣式
-- `functions/v/[id].js`　Pages Function：店家網址被分享時，把店名寫進預覽用的標籤
-- `wrangler.jsonc`　Pages 專案設定
+- `worker/index.js`　只處理 `/v/*`：店家網址被分享時，把店名寫進預覽用的標籤
+- `wrangler.jsonc`　Worker 設定（靜態檔案目錄、網域）
