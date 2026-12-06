@@ -224,7 +224,9 @@ function closeLayers(push = true) {
 }
 function route() {
   if (location.pathname.replace(/\/$/, '') === '/about') { document.querySelectorAll('.layer').forEach((l) => l.id !== 'about' && l.classList.remove('on')); return openAbout(false); }
-  const id = location.pathname.startsWith('/v/') && decodeURIComponent(location.pathname.slice(3).replace(/\/$/, ''));
+  let id = false;
+  // a malformed address (/v/%E0%A4%A) must not stop the app from starting
+  try { id = location.pathname.startsWith('/v/') && decodeURIComponent(location.pathname.slice(3).replace(/\/$/, '')); } catch { /* show the map */ }
   const v = id && byId.get(id);
   if (!v) return closeLayers(false);
   showVenue(v);

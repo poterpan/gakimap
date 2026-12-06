@@ -13,6 +13,7 @@ const ORIGIN = 'https://gakimap.com';
 // Display names of the accounts we collect, as in src/data.js. One for now.
 const WHO = { zeke_6973: '拉拉熊' };
 const TTL = 15 * 60; // seconds
+const RECHECK = 5 * 60; // a venue not in the feed: read the feed again if it is older than this
 let memo = { at: 0, data: null };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,7 +30,7 @@ const km = (a, b) => {
 };
 
 async function get(name) {
-  const r = await fetch(FEED + name, { cf: { cacheTtl: TTL, cacheEverything: true } });
+  const r = await fetch(FEED + name, { cf: { cacheTtl: RECHECK, cacheEverything: true } });
   if (!r.ok) throw new Error(`${name} ${r.status}`);
   return r.json();
 }
@@ -160,7 +161,7 @@ ${d.list.map((v) => `<url><loc>${ORIGIN}${urlOf(v.id)}</loc>${/^\d{4}-\d\d-\d\d$
 `;
 
 // markdown: feed text must not turn into links or headings
-const md = (s) => String(s).replace(/[[\]()*_`#<>\n]/g, ' ').trim();
+const md = (s) => String(s).replace(/[\s[\]()*_`#<>|]+/g, ' ').trim();
 const llms = (d) => `# ${SITE}（${TAGLINE}）
 
 > ${intro(d)}
@@ -175,57 +176,71 @@ ${ORIGIN} 是一張地圖：每個點是一家在 Threads 上被吃過、推薦�
 ${byCity(d.list.filter((v) => v.group === 'lala')).map(([city, vs]) => `## ${md(city || '其他')}：${d.who}吃過・推薦\n\n${vs.map((v) => `- [${md(v.name)}](${ORIGIN}${urlOf(v.id)})：${md(v.status)}${v.area ? `，${md(v.area)}` : ''}${v.cat ? `，${md(v.cat)}` : ''}`).join('\n')}`).join('\n\n')}
 `;
 
-// ---------- the feed is a 1.3 MB JSON and parsing it is most of the CPU this Worker uses, so the
-// finished pieces are kept in the edge cache for TTL and the feed is only read on a miss.
-// (The Cache API does nothing on workers.dev; previews always rebuild.)
-// Keyed by the deployed version, so a new deploy never serves pieces built by the old code.
-async function cached(version, key, make) {
-  const k = new Request(`${ORIGIN}/__gen/${encodeURIComponent(version || 'dev')}${key}`);
+// ---------- the feed is ~1.7 MB of JSON and parsing it is most of the CPU this Worker uses, so the
+// finished pieces are kept in the edge cache for TTL, keyed by the deployed version (a new deploy never
+// serves pieces built by the old code). The Cache API does nothing on workers.dev; there only the
+// isolate's memo helps.
+const keyOf = (env, path) => new Request(`${ORIGIN}/__gen/${encodeURIComponent(env.VERSION?.id || 'dev')}${path}`);
+
+// The piece for this path, or null when it isn't ready. lazy: on a miss with no feed in memory, don't
+// parse in this request; serve the plain page and build in the background. Used for / and /about, which
+// people open directly; /v/ pages build inline because link previews need them on the first request.
+async function piece(env, ctx, path, make, lazy) {
+  const k = keyOf(env, path);
   const hit = await caches.default.match(k).catch(() => null);
   if (hit) return hit.json();
-  const val = await make();
-  await caches.default.put(k, new Response(JSON.stringify(val), { headers: { 'cache-control': `max-age=${TTL}` } })).catch(() => {});
-  return val;
+  const run = async () => {
+    const val = await make(await feed());
+    // a venue not found is not kept: it may be one the feed has just added
+    if (!val.missing) await caches.default.put(k, new Response(JSON.stringify(val), { headers: { 'cache-control': `max-age=${TTL}` } })).catch(() => {});
+    return val;
+  };
+  if (lazy && !(memo.data && Date.now() - memo.at < TTL * 1000)) { ctx.waitUntil(run().catch(() => {})); return null; }
+  return run();
+}
+
+async function pageFor(path, d) {
+  if (path === '/') return homePage(d);
+  if (path === '/about') return aboutPage(d);
+  let id; try { id = decodeURIComponent(path.match(/^\/v\/([^/]+)$/)?.[1] || ''); } catch { /* malformed */ }
+  if (!id) return { missing: true };
+  if (!d.byId.has(id) && Date.now() - memo.at > RECHECK * 1000) { memo.at = 0; d = await feed(); }
+  const v = d.byId.get(id);
+  return v ? venuePage(d, v) : { missing: true };
 }
 
 const file = (body, type) => new Response(body, { headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': `public, max-age=${TTL}` } });
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/(.)\/$/, '$1');
     if (path === '/robots.txt') return file(robots(url.hostname === 'gakimap.com'), 'text/plain');
-    if (path === '/sitemap.xml') return file((await cached(env.VERSION?.id, path, async () => ({ s: sitemap(await feed()) }))).s, 'application/xml');
-    if (path === '/llms.txt') return file((await cached(env.VERSION?.id, path, async () => ({ s: llms(await feed()) }))).s, 'text/plain');
+    const text = { '/sitemap.xml': [sitemap, 'application/xml'], '/llms.txt': [llms, 'text/plain'] }[path];
+    if (text) {
+      try { return file((await piece(env, ctx, path, (d) => ({ s: text[0](d) }))).s, text[1]); }
+      catch { return new Response('feed unavailable, try again later\n', { status: 503, headers: { 'retry-after': '300' } }); }
+    }
 
     // no conditional headers: a 304 would have no body to write into
     const page = await env.ASSETS.fetch(new Request(new URL('/', url)));
-    let p;
-    try {
-      p = await cached(env.VERSION?.id, path, async () => {
-        const d = await feed();
-        if (path === '/') return homePage(d);
-        if (path === '/about') return aboutPage(d);
-        let id; try { id = decodeURIComponent(path.match(/^\/v\/([^/]+)$/)?.[1] || ''); } catch { /* malformed */ }
-        const v = id && d.byId.get(id);
-        return v ? venuePage(d, v) : { missing: true };
-      });
-    } catch { return page; } // feed unreachable: the plain app still works
     const headers = new Headers(page.headers);
     headers.delete('etag');
+    const html = (status) => new Response(page.body, { status, headers });
+    const set = (content) => ({ element: (e) => e.setAttribute('content', content) });
+    const canonical = (r, p) => r.on('link[rel="canonical"]', { element: (e) => e.setAttribute('href', ORIGIN + p) }).on('meta[property="og:url"]', set(ORIGIN + p));
+    let p = null;
+    try { p = await piece(env, ctx, path, (d) => pageFor(path, d), path === '/' || path === '/about'); } catch { /* feed unreachable */ }
+    // not ready or feed down: the plain app still works; keep the canonical on this page, not on /
+    if (!p) return canonical(new HTMLRewriter(), path).transform(html(page.status));
     if (p.missing) {
       // gone or never was: people still get the map, search engines drop the URL
-      return new HTMLRewriter().on('head', { element: (e) => e.append('<meta name="robots" content="noindex">', { html: true }) })
-        .transform(new Response(page.body, { status: 404, headers }));
+      return new HTMLRewriter().on('head', { element: (e) => e.append('<meta name="robots" content="noindex">', { html: true }) }).transform(html(404));
     }
-    const set = (content) => ({ element: (e) => e.setAttribute('content', content) });
-    let r = new HTMLRewriter()
-      .on('link[rel="canonical"]', { element: (e) => e.setAttribute('href', ORIGIN + p.path) })
-      .on('meta[property="og:url"]', set(ORIGIN + p.path))
-      .on(p.layer, { element: (e) => e.setInnerContent(p.body, { html: true }) });
+    let r = canonical(new HTMLRewriter(), p.path).on(p.layer, { element: (e) => e.setInnerContent(p.body, { html: true }) });
     if (p.head) r = r.on('head', { element: (e) => e.append(p.head, { html: true }) });
     if (p.title) r = r.on('title', { element: (e) => e.setInnerContent(p.title) }).on('meta[property="og:title"]', set(p.title));
     if (p.desc) r = r.on('meta[property="og:description"]', set(p.desc)).on('meta[name="description"]', set(p.desc));
-    return r.transform(new Response(page.body, { status: page.status, headers }));
+    return r.transform(html(page.status));
   },
 };
