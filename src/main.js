@@ -170,7 +170,7 @@ function openAbout(push = true) {
       ${mark}
       <h1>${SITE}</h1>
       <p class="sub">脆友幫你吃</p>
-      <p class="lead">把 Threads 上有人真的吃過、推薦過的店放上地圖。每一家都附上原本的貼文，點進去看他們怎麼說，再一鍵開地圖過去。</p>
+      <p class="lead">把 Threads 上有人真的吃過、推薦過的店放上地圖。每家店都附上原本的貼文，想去就一鍵開地圖。</p>
     </div>
     <div class="isec"><h3>地圖上的點</h3><div class="legend">
       <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦</span></div>
@@ -186,9 +186,8 @@ function openAbout(push = true) {
       <p class="para">到 Threads 找 <a href="${MAKER.url}" target="_blank" rel="noopener">@${MAKER.handle}</a>，私訊或留言都可以，附上店名和哪裡不對就好。</p>
     </div>
     <div class="isec"><h3>致謝</h3>
-      <p class="para">謝謝${esc(who)}（@${esc(account)}）把吃過的店一家家寫下來，這張地圖上的每一個點，都來自這些分享。</p>
-      <p class="para">謝謝 Xin 最早把這些店整理成<a href="https://2xin15.github.io/lala-food/" target="_blank" rel="noopener">一張地圖</a>，餓鬼地圖是從那裡開始的。</p>
-      <p class="para">謝謝在留言區推店、補充的每一位網友。</p>
+      <p class="para">謝謝饕餮熊（@${esc(account)}）一家一家寫下吃過的店，還有留言區每一位推店、補充的網友。</p>
+      <p class="para">也謝謝 Xin，這些店最早就是 Xin 整理成<a href="https://2xin15.github.io/lala-food/" target="_blank" rel="noopener">一張地圖</a>的。</p>
       <p class="para">底圖來自 OpenStreetMap 的貢獻者與 OpenFreeMap。</p>
     </div>
     <p class="afoot">由 <a href="${MAKER.url}" target="_blank" rel="noopener">@${MAKER.handle}</a> 製作。<br>貼文的著作權屬於原作者，這裡只引用片段，並連回 Threads 原文。<br>地圖 © OpenStreetMap contributors・OpenFreeMap<br>程式碼以 MIT 授權公開在 <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>。</p>`;
