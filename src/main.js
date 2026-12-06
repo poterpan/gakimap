@@ -140,6 +140,7 @@ async function openInfo(id, push = true) {
       <h1>${esc(v.name)}</h1>
       <p class="meta">${where(v, true)}<br>${esc(v.address)}</p>
       <a class="go" href="${href(v.mapUrl)}" target="_blank" rel="noopener">${esc(v.mapName)} →</a>
+      ${v.mapWeb ? `<a class="web" href="${href(v.mapWeb)}" target="_blank" rel="noopener">沒有高德 app？看網頁版 ↗</a>` : ''}
     </div>
     <div class="isec"><h3>${esc(who)}寫了什麼${mine.length ? `・${mine.length} 則` : ''}</h3>${mine.length ? mine.map((p) => `
       <div class="post ${p.about ? '' : 'ctx'}">

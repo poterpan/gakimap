@@ -57,10 +57,14 @@ await p.close();
 const goOf = (p) => p.evaluate(() => { const a = document.querySelector('#info .go'); return { text: a.textContent, href: a.href }; });
 p = await open('/v/' + encodeURIComponent(amapId), { width: 390, height: 844, deviceScaleFactor: 2 }, IPHONE);
 let go = await goOf(p);
+const web = await p.evaluate(() => document.querySelector('#info .web')?.href);
+ok('amap shop, iPhone: web page link for people without the app', /^https:\/\/uri\.amap\.com\/poidetail\?poiid=B0[^&]+&src=gakimap$/.test(web || ''), web);
+await p.screenshot({ path: 'shots/m6-amap-info.png' });
 ok('amap shop, iPhone: app link', go.text.includes('高德地圖') && go.href.startsWith('https://wap.amap.com/callnative/appstore.html?schema=amapuri%3A%2F%2FviewPOIDetail%3Fpoiid%3DB0'), JSON.stringify(go));
 await p.close();
 p = await open('/v/' + encodeURIComponent(amapId), { width: 1440, height: 900, deviceScaleFactor: 1 });
 go = await goOf(p);
+ok('amap shop, desktop: no extra web link', !(await p.evaluate(() => document.querySelector('#info .web'))));
 ok('amap shop, desktop: URI API', go.text.includes('高德地圖') && /^https:\/\/uri\.amap\.com\/poidetail\?poiid=B0/.test(go.href), JSON.stringify(go));
 await p.close();
 
