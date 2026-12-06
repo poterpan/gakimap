@@ -161,7 +161,7 @@ async function openInfo(id, push = true) {
         <div class="txt ${p.text.length > 170 ? 'clip' : ''}">${mark(p.text)}</div>
         <div class="acts">${p.text.length > 170 ? '<button data-more>展開全文</button>' : ''}<a href="${href(p.url)}" target="_blank" rel="noopener">在 Threads 開啟 ↗</a></div>
       </div>`).join('')
-      : `<p class="quiet">${v.group === 'want' ? `${esc(who)}把這家存進了想去清單，還沒有發文提到。` : v.group === 'crowd' ? `這家是留言區網友提到的，${esc(who)}還沒有寫到。` : listed ? `這家在${esc(who)}自己的 Google Maps ${listed.meaning === 'recommended' ? '推薦' : ''}清單「${esc(listed.title)}」裡。` : `${esc(who)}提過這家，但沒有留下可引用的原文。`}</p>`}</div>
+      : `<p class="quiet">${v.group === 'want' ? (v.author.saved ? `${esc(who)}把這家存進了清單，還沒有發文提到。` : `${esc(who)}說過想去，還沒有寫到吃過。`) : v.group === 'crowd' ? `這家是留言區網友提到的，${esc(who)}還沒有寫到。` : listed ? `這家在${esc(who)}自己的 Google Maps ${listed.meaning === 'recommended' ? '推薦' : ''}清單「${esc(listed.title)}」裡。` : `${esc(who)}提過這家，但沒有留下可引用的原文。`}</p>`}</div>
     ${v.dishes.length ? `<div class="isec"><h3>被點名的品項</h3><div class="dishes">${v.dishes.slice(0, 8).map((d) => `<span>${esc(d)}</span>`).join('')}</div></div>` : ''}
     ${c.recommenders || c.negative || others.length ? `<div class="isec"><h3>留言區</h3>
       <div class="big">${c.recommenders ? `<div><b>${c.recommenders}</b>位網友推薦</div>` : ''}${c.negative ? `<div><b>${c.negative}</b>則保留意見</div>` : ''}${!c.recommenders && !c.negative ? `<div><b>${others.length}</b>位網友提到或詢問</div>` : ''}</div>
@@ -194,8 +194,8 @@ function openAbout(push = true) {
       <a class="golist" href="${GMAPS_LIST}" target="_blank" rel="noopener">打開 Google Maps 清單 ↗</a>
     </div>
     <div class="isec"><h3>地圖上的點</h3><div class="legend">
-      <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦。吃過但不推的，卡片標「避雷」</span></div>
-      <div><i class="dot want"></i><b>想去</b><span>${esc(who)}存進想去清單，還沒吃</span></div>
+      <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦。卡片上標「推薦」「吃過」（沒表態）或「避雷」</span></div>
+      <div><i class="dot want"></i><b>想去</b><span>${esc(who)}存進清單，或說過想去，還沒吃</span></div>
       <div><i class="dot crowd"></i><b>網友推薦</b><span>留言區網友推的店。預設不顯示，按「網友推薦」打開</span></div>
     </div></div>
     <div class="isec"><h3>資料從哪來</h3>

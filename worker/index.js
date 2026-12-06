@@ -14,13 +14,13 @@ async function venues() {
   if (!r.ok) throw new Error(`feed ${r.status}`);
   const byId = new Map();
   for (const v of await r.json()) {
-    if (v.tier === 'mentioned') continue;
+    if (v.tier === 'mentioned' && !v.author?.planned) continue;
     // same rules as src/data.js (avoidOf): 避雷 only with the account's own negative words and no positive ones
     const qs = (v.quotes || []).filter((q) => (q.text || '').replace(/\s/g, '').length >= v.name.replace(/\s/g, '').length + 3);
     const avoid = v.author?.visited && v.author?.recommends === false
       && qs.some((q) => q.stance === 'negative') && !qs.some((q) => q.stance === 'recommend');
-    const what = v.author?.visited ? (avoid ? '避雷' : v.author?.recommends === true ? '吃過・推薦' : '吃過')
-      : v.author?.recommends ? '推薦' : v.tier === 'author_saved' ? '想去' : '';
+    const what = v.author?.visited ? (avoid ? '避雷' : v.author?.recommends === true ? '推薦' : '吃過')
+      : v.author?.recommends ? '推薦' : v.tier === 'author_saved' || v.author?.planned ? '想去' : '';
     const n = Number(v.community?.recommenders) || 0;
     const quote = (v.quotes || []).map((q) => q.text).find((t) => t.length >= v.name.length + 3);
     byId.set(String(v.id), {

@@ -60,9 +60,12 @@ export async function loadFeed() {
   const account = meta.source_account;
   const who = WHO[account] || `@${account}`;
   const venues = raw
-    .filter((v) => v.tier !== 'mentioned' && v.lat && v.lng)
+    // "mentioned" is not shown, unless the account said it wants to go (author.planned)
+    .filter((v) => (v.tier !== 'mentioned' || v.author.planned) && v.lat && v.lng)
     .map((v) => {
-      const group = v.tier === 'author_endorsed' || v.tier === 'author_visited' ? 'lala' : v.tier === 'author_saved' ? 'want' : 'crowd';
+      // 想去: in the account's lists, or it said it wants to go (「好！我要吃」 under a tip)
+      const group = v.tier === 'author_endorsed' || v.tier === 'author_visited' ? 'lala'
+        : v.tier === 'author_saved' || v.author.planned ? 'want' : 'crowd';
       // a "quote" that only repeats the shop name says nothing
       const quotes = v.quotes.filter((q) => q.text.replace(/\s/g, '').length >= v.name.replace(/\s/g, '').length + 3);
       // counts are rendered as HTML: make sure they are numbers whatever the feed says
@@ -72,7 +75,7 @@ export async function loadFeed() {
         ...v, community, group, quotes,
         avoid: avoidOf(v, quotes),
         status: v.author.visited
-          ? (avoidOf(v, quotes) ? `${who}避雷` : v.author.recommends === true ? `${who}吃過・推薦` : `${who}吃過`)
+          ? (avoidOf(v, quotes) ? `${who}避雷` : v.author.recommends === true ? `${who}推薦` : `${who}吃過`)
           : v.author.recommends ? `${who}推薦` : group === 'want' ? `${who}想去` : `${community.recommenders} 位網友推薦`,
         area: district(v.address),
         cat: v.category === '其他美食' ? '' : v.category.split('・')[0],
