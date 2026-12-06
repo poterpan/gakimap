@@ -14,7 +14,7 @@ const ORIGIN = 'https://gakimap.com';
 const WHO = { zeke_6973: '拉拉熊' };
 const TTL = 15 * 60; // seconds
 const RECHECK = 5 * 60; // a venue not in the feed: read the feed again if it is older than this
-let memo = { at: 0, data: null };
+let memo = { at: 0, tried: 0, data: null };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const href = (u) => (/^https:\/\//.test(u || '') ? esc(u) : '#');
@@ -35,9 +35,20 @@ async function get(name) {
   return r.json();
 }
 
+// The feed, from this isolate's memo while it is fresh. recheck: a request asked for a venue the memo
+// doesn't have; read the feed again. Either way, once there is a copy, at most one read starts per
+// RECHECK, whatever requests keep asking (a burst of unknown ids triggers one read, not one each).
+// If a read fails and there is an older copy, keep serving it.
+async function feed(recheck = false) {
+  const now = Date.now();
+  if (memo.data && now - memo.at < (recheck ? RECHECK : TTL) * 1000) return memo.data;
+  if (memo.data && now - memo.tried < RECHECK * 1000) return memo.data; // a read started recently
+  memo.tried = now;
+  try { return await load(); } catch (e) { if (memo.data) return memo.data; throw e; }
+}
+
 // The venues the site can show, shaped the way src/data.js shapes them (loadFeed). Keep the two in step.
-async function feed() {
-  if (memo.data && Date.now() - memo.at < TTL * 1000) return memo.data;
+async function load() {
   const [raw, meta, posts] = await Promise.all([get('venues.json'), get('meta.json'), get('posts.json')]);
   const account = meta.source_account;
   const who = WHO[account] || `@${account}`;
@@ -78,7 +89,7 @@ async function feed() {
     });
   }
   const data = { list, byId: new Map(list.map((v) => [v.id, v])), account, who, updated: String(meta.generated_at || '').slice(0, 10) };
-  memo = { at: Date.now(), data };
+  memo = { at: Date.now(), tried: memo.tried, data };
   return data;
 }
 
@@ -204,7 +215,7 @@ async function pageFor(path, d) {
   if (path === '/about') return aboutPage(d);
   let id; try { id = decodeURIComponent(path.match(/^\/v\/([^/]+)$/)?.[1] || ''); } catch { /* malformed */ }
   if (!id) return { missing: true };
-  if (!d.byId.has(id) && Date.now() - memo.at > RECHECK * 1000) { memo.at = 0; d = await feed(); }
+  if (!d.byId.has(id)) d = await feed(true);
   const v = d.byId.get(id);
   return v ? venuePage(d, v) : { missing: true };
 }
