@@ -49,14 +49,23 @@ export const shortCity = (c) => { const s = String(c || '').replace(/[市縣]$/,
 
 const district = (address) => address.match(/[市縣]([^\d市縣]{1,3}?[區鄉鎮市])/)?.[1] || '';
 
+// 避雷 says something public about a business, so it needs the account's own words: it ate there, its
+// stance came out negative, a negative quote is there to read, and nothing it said was positive. (A tie
+// also makes recommends false; a negative read off a post about another dish can be misattributed.)
+const avoidOf = (v, quotes) => v.author.visited && v.author.recommends === false
+  && quotes.some((q) => q.stance === 'negative') && !quotes.some((q) => q.stance === 'recommend');
+
 export async function loadFeed() {
   const [raw, meta] = await Promise.all([get('venues.json'), get('meta.json')]);
   const account = meta.source_account;
   const who = WHO[account] || `@${account}`;
   const venues = raw
-    .filter((v) => v.tier !== 'mentioned' && v.lat && v.lng)
+    // "mentioned" is not shown, unless the account said it wants to go (author.planned)
+    .filter((v) => (v.tier !== 'mentioned' || v.author.planned) && v.lat && v.lng)
     .map((v) => {
-      const group = v.tier === 'author_endorsed' || v.tier === 'author_visited' ? 'lala' : v.tier === 'author_saved' ? 'want' : 'crowd';
+      // 想去: in the account's lists, or it said it wants to go (「好！我要吃」 under a tip)
+      const group = v.tier === 'author_endorsed' || v.tier === 'author_visited' ? 'lala'
+        : v.tier === 'author_saved' || v.author.planned ? 'want' : 'crowd';
       // a "quote" that only repeats the shop name says nothing
       const quotes = v.quotes.filter((q) => q.text.replace(/\s/g, '').length >= v.name.replace(/\s/g, '').length + 3);
       // counts are rendered as HTML: make sure they are numbers whatever the feed says
@@ -64,7 +73,10 @@ export async function loadFeed() {
       const community = { ...v.community, recommenders: num(v.community?.recommenders), recommendations: num(v.community?.recommendations), negative: num(v.community?.negative), items: v.community?.items || [] };
       return {
         ...v, community, group, quotes,
-        status: v.author.visited ? `${who}吃過` : v.author.recommends ? `${who}推薦` : group === 'want' ? `${who}想去` : `${community.recommenders} 位網友推薦`,
+        avoid: avoidOf(v, quotes),
+        status: v.author.visited
+          ? (avoidOf(v, quotes) ? `${who}避雷` : v.author.recommends === true ? `${who}推薦` : `${who}吃過`)
+          : v.author.recommends ? `${who}推薦` : group === 'want' ? `${who}想去` : `${community.recommenders} 位網友推薦`,
         area: district(v.address),
         cat: v.category === '其他美食' ? '' : v.category.split('・')[0],
         dishes: [...new Set([...(v.items || []), ...community.items])],

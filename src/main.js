@@ -26,7 +26,7 @@ const updated = meta.generated_at.slice(5, 10).replace('-', '/');
 // pinned: the city was picked from the header, so it stays selected until the map is moved by hand
 let on = new Set(['lala', 'want']), sort = 'near', rows = [], cur = null, city = cities[0].name, lock = false, pinned = false;
 
-const tagOf = (v) => `<span class="tag ${v.group === 'lala' ? '' : v.group}">${esc(v.status)}</span>`;
+const tagOf = (v) => `<span class="tag ${v.avoid ? 'avoid' : v.group === 'lala' ? '' : v.group}">${esc(v.status)}</span>`;
 const where = (v, withCity) => [withCity && shortCity(v.city), v.area || (!withCity && v.city), v.cat].filter(Boolean).map(esc).join('・');
 const inView = (v, slack = 0) => {
   const p = map.project([v.lng, v.lat]), c = map.getContainer(), d = pad();
@@ -135,11 +135,15 @@ async function openInfo(id, push = true) {
   const names = [...new Set([v.name, ...Object.keys(v.names_in_threads || {})])].filter((n) => n.length > 1).sort((a, b) => b.length - a.length);
   const mark = (t) => names.reduce((h, n) => h.split(esc(n)).join(`\u0001${esc(n)}\u0002`), esc(t)).replaceAll('\u0001', '<mark>').replaceAll('\u0002', '</mark>');
   const seen = new Set();
+  // A reply only counts when it or the comment it answers names the shop: "当然吃过哈哈哈" under
+  // "熊有吃過摩根安娜嗎" is the account saying it ate there.
+  const named = (t) => !!t && names.some((n) => t.includes(n));
   const mine = posts.filter((p) => p.venue_ids.includes(id) && p.url.includes(`@${account}/`))
-    .map((p) => ({ ...p, about: p.about_venue_ids.includes(id) }))
-    .filter((p) => p.about || names.some((n) => p.text.includes(n)))
-    .sort((a, b) => b.about - a.about || b.date.localeCompare(a.date))
-    .filter((p) => !seen.has(p.text) && seen.add(p.text));
+    .map((p) => ({ ...p, about: p.about_venue_ids.includes(id), answer: !named(p.text) && named(p.reply_to?.text) }))
+    .filter((p) => p.about || p.answer || named(p.text))
+    .sort((a, b) => b.about - a.about || b.answer - a.answer || b.date.localeCompare(a.date))
+    .filter((p) => { const k = `${p.reply_to?.text || ''}\u0000${p.text}`; return !seen.has(k) && seen.add(k); });
+  const listed = (v.author.lists || []).find((l) => l.meaning === 'recommended') || (v.author.lists || [])[0];
   const others = [...new Set(v.sources.map((u) => u.match(/@([^/]+)\/post/)?.[1]).filter((h) => h && h !== account))];
   const link = (h) => v.sources.find((u) => u.includes(`@${h}/`));
   $('#i-body').innerHTML = `
@@ -151,12 +155,13 @@ async function openInfo(id, push = true) {
       ${v.mapWeb ? `<a class="web" href="${href(v.mapWeb)}" target="_blank" rel="noopener">沒有高德 app？看網頁版 ↗</a>` : ''}
     </div>
     <div class="isec"><h3>${esc(who)}寫了什麼${mine.length ? `・${mine.length} 則` : ''}</h3>${mine.length ? mine.map((p) => `
-      <div class="post ${p.about ? '' : 'ctx'}">
+      <div class="post ${p.about || p.answer ? '' : 'ctx'}">
         <div class="when">${esc(p.date.replaceAll('-', '/'))}・${p.type === 'post' ? '貼文' : '留言回覆'}</div>
+        ${p.reply_to?.text ? `<div class="re">回覆 <a href="${href(p.reply_to.url)}" target="_blank" rel="noopener">@${esc(p.reply_to.handle)}</a>：${mark(p.reply_to.text)}</div>` : ''}
         <div class="txt ${p.text.length > 170 ? 'clip' : ''}">${mark(p.text)}</div>
         <div class="acts">${p.text.length > 170 ? '<button data-more>展開全文</button>' : ''}<a href="${href(p.url)}" target="_blank" rel="noopener">在 Threads 開啟 ↗</a></div>
       </div>`).join('')
-      : `<p class="quiet">${v.group === 'want' ? `${esc(who)}把這家存進了想去清單，還沒有發文提到。` : v.group === 'crowd' ? `這家是留言區網友提到的，${esc(who)}還沒有寫到。` : `${esc(who)}提過這家，但沒有留下可引用的原文。`}</p>`}</div>
+      : `<p class="quiet">${v.group === 'want' ? (v.author.saved ? `${esc(who)}把這家存進了清單，還沒有發文提到。` : `${esc(who)}說過想去，還沒有寫到吃過。`) : v.group === 'crowd' ? `這家是留言區網友提到的，${esc(who)}還沒有寫到。` : listed ? `這家在${esc(who)}自己的 Google Maps ${listed.meaning === 'recommended' ? '推薦' : ''}清單「${esc(listed.title)}」裡。` : `${esc(who)}提過這家，但沒有留下可引用的原文。`}</p>`}</div>
     ${v.dishes.length ? `<div class="isec"><h3>被點名的品項</h3><div class="dishes">${v.dishes.slice(0, 8).map((d) => `<span>${esc(d)}</span>`).join('')}</div></div>` : ''}
     ${c.recommenders || c.negative || others.length ? `<div class="isec"><h3>留言區</h3>
       <div class="big">${c.recommenders ? `<div><b>${c.recommenders}</b>位網友推薦</div>` : ''}${c.negative ? `<div><b>${c.negative}</b>則保留意見</div>` : ''}${!c.recommenders && !c.negative ? `<div><b>${others.length}</b>位網友提到或詢問</div>` : ''}</div>
@@ -189,8 +194,8 @@ function openAbout(push = true) {
       <a class="golist" href="${GMAPS_LIST}" target="_blank" rel="noopener">打開 Google Maps 清單 ↗</a>
     </div>
     <div class="isec"><h3>地圖上的點</h3><div class="legend">
-      <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦</span></div>
-      <div><i class="dot want"></i><b>想去</b><span>${esc(who)}存進想去清單，還沒吃</span></div>
+      <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦。卡片上標「推薦」「吃過」（沒表態）或「避雷」</span></div>
+      <div><i class="dot want"></i><b>想去</b><span>${esc(who)}存進清單，或說過想去，還沒吃</span></div>
       <div><i class="dot crowd"></i><b>網友推薦</b><span>留言區網友推的店。預設不顯示，按「網友推薦」打開</span></div>
     </div></div>
     <div class="isec"><h3>資料從哪來</h3>
