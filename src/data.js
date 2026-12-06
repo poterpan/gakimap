@@ -17,14 +17,27 @@ const get = async (name) => {
   return r.json();
 };
 
-// Where the main button goes. Google by place_id; Amap (mainland China) by its POI id through
-// wb.amap.com, the address Amap's own share links (surl.amap.com) redirect to: it goes straight to a
-// small page that opens the app. uri.amap.com/poidetail lands on m.amap.com's detail page instead,
-// which runs a captcha first. Anything else: the feed's link.
+// Where the main button goes. Google by place_id. Amap (mainland China) by its POI id:
+// - iPhone/iPad: the https link Amap registers with Apple (wap.amap.com/callnative/*), wrapping the
+//   amapuri://viewPOIDetail scheme Amap's own mobile site uses. It opens the app straight away
+//   (tested from Safari and the Threads in-app browser, app cold-started), or the App Store if the app
+//   is missing. Avoid wb.amap.com: in Safari it first fires the legacy iosamap://poiid? scheme, on which
+//   a cold-started app hangs; and m.amap.com pages can stop at a captcha.
+// - elsewhere: Amap's documented URI API (callnative=1 tries the app on Android; desktop gets the web map).
+// Anything else: the feed's own link.
+const IOS = typeof navigator !== 'undefined'
+  && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+// encodeURIComponent leaves !'()* alone; encode them too, as in the link tested on a phone
+const enc = (x) => encodeURIComponent(x).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const amapLink = (id, name) => {
+  if (!IOS) return `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(id)}&callnative=1&src=gakimap`;
+  const scheme = `amapuri://viewPOIDetail?poiid=${enc(id)}&poiname=${enc(name)}&sourceApplication=gakimap`;
+  return `https://wap.amap.com/callnative/appstore.html?schema=${enc(scheme)}`;
+};
 const mapLink = (v) => v.place_id
   ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name)}&query_place_id=${encodeURIComponent(v.place_id)}`, mapName: 'GOOGLE MAPS' }
   : v.amap_id
-    ? { mapUrl: `https://wb.amap.com/?p=${encodeURIComponent(v.amap_id)}&src=gakimap`, mapName: '高德地圖' }
+    ? { mapUrl: amapLink(v.amap_id, v.name), mapName: '高德地圖' }
     : { mapUrl: v.maps_url, mapName: /amap\.com/.test(v.maps_url || '') ? '高德地圖' : 'GOOGLE MAPS' };
 
 // 新竹市/新竹縣 and 嘉義市/嘉義縣 would both shorten to the same two characters.

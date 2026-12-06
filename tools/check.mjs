@@ -5,9 +5,10 @@ const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fail = 0;
 const ok = (name, cond, extra = '') => { console.log(cond ? 'PASS' : 'FAIL', name, extra); if (!cond) fail++; };
-async function open(path, vp) {
+async function open(path, vp, ua) {
   const p = await b.newPage();
   await p.setViewport(vp);
+  if (ua) await p.setUserAgent(ua);
   p.on('pageerror', (e) => { console.log('PAGEERR', e.message); fail++; });
   p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) console.log('CONSOLE', m.text()); });
   await p.goto(base + path, { waitUntil: 'networkidle2' });
@@ -48,13 +49,19 @@ ok('deep link: opens that shop', await p.evaluate(() => document.querySelector('
 ok('deep link: page title is the shop', (await p.title()).includes('富霸王'));
 await p.close();
 
-// ---- a mainland shop (Amap): the button says so and goes through Amap's share-link address
+// ---- a mainland shop (Amap): the button says so; an iPhone gets Amap's app link, other devices its URI API
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 p = await open('/', { width: 390, height: 844, deviceScaleFactor: 2 });
 const amapId = await p.evaluate(() => __gaki.find('朱富贵火锅'));
 await p.close();
-p = await open('/v/' + encodeURIComponent(amapId), { width: 390, height: 844, deviceScaleFactor: 2 });
-const go = await p.evaluate(() => { const a = document.querySelector('#info .go'); return { text: a.textContent, href: a.href }; });
-ok('amap shop: button and link', go.text.includes('高德地圖') && /^https:\/\/wb\.amap\.com\/\?p=B0/.test(go.href), JSON.stringify(go));
+const goOf = (p) => p.evaluate(() => { const a = document.querySelector('#info .go'); return { text: a.textContent, href: a.href }; });
+p = await open('/v/' + encodeURIComponent(amapId), { width: 390, height: 844, deviceScaleFactor: 2 }, IPHONE);
+let go = await goOf(p);
+ok('amap shop, iPhone: app link', go.text.includes('高德地圖') && go.href.startsWith('https://wap.amap.com/callnative/appstore.html?schema=amapuri%3A%2F%2FviewPOIDetail%3Fpoiid%3DB0'), JSON.stringify(go));
+await p.close();
+p = await open('/v/' + encodeURIComponent(amapId), { width: 1440, height: 900, deviceScaleFactor: 1 });
+go = await goOf(p);
+ok('amap shop, desktop: URI API', go.text.includes('高德地圖') && /^https:\/\/uri\.amap\.com\/poidetail\?poiid=B0/.test(go.href), JSON.stringify(go));
 await p.close();
 
 // ---- wide screen
