@@ -40,6 +40,18 @@ ok('phone: search finds districts and shops', await p.evaluate(() => document.qu
 await p.click('#f-rows [data-area]'); await sleep(2500);
 ok('phone: picking a district fills the list', (await st(p)).n > 5);
 const id = await p.evaluate(() => __gaki.find('富霸王'));
+await p.click('#find [data-close]').catch(() => {}); await sleep(400);
+await p.click('#about-open'); await sleep(800);
+ok('phone: the logo opens about with its own URL', await p.evaluate(() => location.pathname === '/about' && document.querySelector('#about').classList.contains('on')));
+await p.screenshot({ path: 'shots/m4-about.png' });
+await p.evaluate(() => document.querySelector('#a-body').scrollTo(0, 9999)); await sleep(300);
+await p.screenshot({ path: 'shots/m5-about-end.png' });
+await p.goBack(); await sleep(600);
+ok('phone: back closes about', await p.evaluate(() => location.pathname === '/' && !document.querySelector('#about').classList.contains('on')));
+await p.close();
+
+p = await open('/about', { width: 390, height: 844, deviceScaleFactor: 2 });
+ok('deep link: /about opens about', await p.evaluate(() => document.querySelector('#about').classList.contains('on')) && (await p.title()).startsWith('關於'));
 await p.close();
 
 // ---- deep link, as someone arriving from Threads
@@ -60,6 +72,10 @@ await p.click('#l-rows .item:nth-child(2)'); await sleep(1500);
 ok('wide: clicking a row opens info in the panel', await p.evaluate(() => { const r = document.querySelector('#info').getBoundingClientRect(); return document.querySelector('#info').classList.contains('on') && Math.round(r.width) === 420; }));
 await p.screenshot({ path: 'shots/d2-info.png' });
 await p.click('#info [data-close]'); await sleep(500);
+await p.click('#about-open'); await sleep(800);
+ok('wide: about opens in the panel', await p.evaluate(() => { const r = document.querySelector('#about').getBoundingClientRect(); return document.querySelector('#about').classList.contains('on') && Math.round(r.width) === 420; }));
+await p.screenshot({ path: 'shots/d4-about.png' });
+await p.click('#about [data-close]'); await sleep(500);
 await p.click('#find-open'); await sleep(600); await p.type('#q', '拉麵'); await sleep(400); await p.screenshot({ path: 'shots/d3-find.png' });
 await b.close();
 console.log(fail ? `${fail} FAILED` : 'ALL PASS');
