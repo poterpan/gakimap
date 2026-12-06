@@ -89,7 +89,7 @@ function renderList() {
       <span class="meta">${tagOf(v)}${where(v)}</span>
       ${v.quote ? `<span class="q">「${esc(v.quote.text)}」</span>` : ''}
     </button>`).join('') : `<p class="none">這一帶還沒有店。移動地圖，或打開更多類別。</p>`)
-    + `<p class="foot">整理自 @${esc(account)} 在 Threads 的公開貼文與留言。<a href="/about" data-about>關於餓鬼地圖</a><br>地圖 © OpenStreetMap contributors・OpenFreeMap</p>`;
+    + `<p class="foot">整理自 @${esc(account)} 在 Threads 的公開貼文與留言。<a href="/about" data-about>關於餓鬼地圖</a><a href="${GMAPS_LIST}" target="_blank" rel="noopener">Google Maps 清單</a><br>地圖 © OpenStreetMap contributors・OpenFreeMap</p>`;
 }
 
 // Highlight a venue; move the map only if its dot is out of sight.
@@ -170,6 +170,9 @@ async function openInfo(id, push = true) {
 const REPO = 'https://github.com/poterpan/gakimap';
 // The person who runs the site: corrections and tips go here.
 const MAKER = { handle: '_bbbj.18', url: 'https://www.threads.com/@_bbbj.18' };
+// Our public Google Maps list of the shops the source account ate at, synced with the feed by the
+// collector (config/food_rules.json gmaps_publish).
+const GMAPS_LIST = 'https://maps.app.goo.gl/jfHXoBiCm2bcfG7h9';
 function openAbout(push = true) {
   const n = (g) => all.filter((v) => v.group === g).length;
   const mark = $('.brand .mark').outerHTML;
@@ -180,6 +183,10 @@ function openAbout(push = true) {
       <h1>${SITE}</h1>
       <p class="sub">脆友幫你吃</p>
       <p class="lead">把 Threads 上有人真的吃過、推薦過的店放上地圖。每家店都附上原本的貼文，想去就一鍵開地圖。</p>
+    </div>
+    <div class="isec"><h3>整份存起來</h3>
+      <p class="para">${esc(who)}吃過的店，也整理成一份 Google Maps 清單，跟這裡一起每天更新。在 Google Maps 按「追蹤」，整份清單就會存進你的地圖。</p>
+      <a class="golist" href="${GMAPS_LIST}" target="_blank" rel="noopener">打開 Google Maps 清單 ↗</a>
     </div>
     <div class="isec"><h3>地圖上的點</h3><div class="legend">
       <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦</span></div>
