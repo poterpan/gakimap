@@ -133,6 +133,7 @@ a { color:inherit; text-decoration:none; }
 .dot.lala { width:15px; height:15px; background:var(--yel); }
 .dot.want { width:13px; height:13px; box-shadow:inset 0 0 0 2.5px var(--yel); }
 .dot.crowd { width:8px; height:8px; background:var(--ink); opacity:.75; }
+.golist { display:block; margin:4px 0 14px; text-align:center; padding:12px; font-weight:900; font-size:14.5px; color:var(--yel); box-shadow:inset 0 0 0 1.5px var(--yel); letter-spacing:.02em; }
 .para { font-size:14.5px; line-height:1.8; color:#D9D3C5; margin-bottom:12px; }
 .para a, .afoot a { text-decoration:underline; text-underline-offset:3px; }
 .isec .big { margin-bottom:16px; }
