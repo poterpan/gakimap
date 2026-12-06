@@ -17,6 +17,18 @@ const get = async (name) => {
   return r.json();
 };
 
+// Where the main button goes. Google by place_id; Amap (mainland China) by its POI id, with
+// callnative=1 so a phone opens the Amap app instead of the web page. Anything else: the feed's link.
+const mapLink = (v) => v.place_id
+  ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name)}&query_place_id=${encodeURIComponent(v.place_id)}`, mapName: 'GOOGLE MAPS' }
+  : v.amap_id
+    ? { mapUrl: `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(v.amap_id)}&callnative=1&src=gakimap`, mapName: '高德地圖' }
+    : { mapUrl: v.maps_url, mapName: /amap\.com/.test(v.maps_url || '') ? '高德地圖' : 'GOOGLE MAPS' };
+
+// 新竹市/新竹縣 and 嘉義市/嘉義縣 would both shorten to the same two characters.
+const SAME_STEM = new Set(['新竹', '嘉義']);
+export const shortCity = (c) => { const s = String(c || '').replace(/[市縣]$/, ''); return SAME_STEM.has(s) ? c : s; };
+
 const district = (address) => address.match(/[市縣]([^\d市縣]{1,3}?[區鄉鎮市])/)?.[1] || '';
 
 export async function loadFeed() {
@@ -39,9 +51,7 @@ export async function loadFeed() {
         cat: v.category === '其他美食' ? '' : v.category.split('・')[0],
         dishes: [...new Set([...(v.items || []), ...community.items])],
         quote: quotes[0] || null,
-        gmaps: v.place_id
-          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name)}&query_place_id=${v.place_id}`
-          : v.maps_url,
+        ...mapLink(v),
       };
     });
   return { venues, meta, account, who };

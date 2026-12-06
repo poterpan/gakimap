@@ -1,5 +1,5 @@
 import './style.css';
-import { loadFeed, loadPosts, cityIndex, areaIndex, km, fmtKm, esc, href, GROUPS } from './data.js';
+import { loadFeed, loadPosts, cityIndex, areaIndex, km, fmtKm, esc, href, shortCity, GROUPS } from './data.js';
 import { makeMap } from './map.js';
 
 const $ = (s) => document.querySelector(s);
@@ -26,7 +26,7 @@ const updated = meta.generated_at.slice(5, 10).replace('-', '/');
 let on = new Set(['lala', 'want']), sort = 'near', rows = [], cur = null, city = cities[0].name, lock = false;
 
 const tagOf = (v) => `<span class="tag ${v.group === 'lala' ? '' : v.group}">${esc(v.status)}</span>`;
-const where = (v, withCity) => [withCity && v.city.slice(0, 2), v.area || (!withCity && v.city), v.cat].filter(Boolean).map(esc).join('・');
+const where = (v, withCity) => [withCity && shortCity(v.city), v.area || (!withCity && v.city), v.cat].filter(Boolean).map(esc).join('・');
 const inView = (v, slack = 0) => {
   const p = map.project([v.lng, v.lat]), c = map.getContainer(), d = pad();
   return p.x >= slack && p.x <= c.clientWidth - slack && p.y >= d.top - 20 + slack && p.y <= c.clientHeight - d.bottom + 30 - slack;
@@ -48,7 +48,7 @@ function refresh() {
 }
 
 function render() {
-  $('#cities').innerHTML = cities.map(({ name }) => `<button data-c="${esc(name)}" aria-selected="${name === city}">${name.slice(0, 2)}<sup>${all.filter((v) => v.city === name && on.has(v.group)).length}</sup></button>`).join('');
+  $('#cities').innerHTML = cities.map(({ name }) => `<button data-c="${esc(name)}" aria-selected="${name === city}">${esc(shortCity(name))}<sup>${all.filter((v) => v.city === name && on.has(v.group)).length}</sup></button>`).join('');
   const sel = $('#cities [aria-selected=true]');
   if (sel) $('#cities').scrollLeft = sel.offsetLeft - 18;
   $('#bar').innerHTML = Object.entries(GROUPS).map(([g, t]) => `<button data-g="${g}" aria-pressed="${on.has(g)}">${t}</button>`).join('') + `<button id="list-open">清單<span>${rows.length}</span></button>`;
@@ -58,7 +58,7 @@ function render() {
       <h2>${esc(v.name)}</h2>
       <div class="meta">${where(v)}</div>
       ${v.quote ? `<p class="q">「${esc(v.quote.text)}」</p>` : v.dishes.length ? `<p class="q dish">必點　<b>${esc(v.dishes.slice(0, 4).join('、'))}</b></p>` : ''}
-      <div class="go"><a href="${href(v.gmaps)}" target="_blank" rel="noopener">GOOGLE MAPS →</a><button class="alt" data-info="${esc(v.id)}">看原文</button></div>
+      <div class="go"><a href="${href(v.mapUrl)}" target="_blank" rel="noopener">${esc(v.mapName)} →</a><button class="alt" data-info="${esc(v.id)}">看原文</button></div>
     </article>`).join('')
     : `<article class="card empty"><h2>這一帶還沒有店</h2><p>把地圖縮小一點，或打開「網友推薦」。</p></article>`;
   lock = true;
@@ -70,7 +70,7 @@ function render() {
 }
 
 function renderList() {
-  $('#l-title').innerHTML = `${city.slice(0, 2)}・這一帶<sup>${rows.length} 家</sup>`;
+  $('#l-title').innerHTML = `${esc(shortCity(city))}・這一帶<sup>${rows.length} 家</sup>`;
   $('#l-sub').textContent = `地圖畫面內的店・資料 ${updated} 更新`;
   $('#sorts').innerHTML = Object.entries(SORTS).map(([k, t]) => `<button data-sort="${k}" aria-selected="${k === sort}">${t}</button>`).join('');
   const num = (v) => sort === 'crowd' ? (v.community.recommenders ? `<b>${v.community.recommenders}</b>人推` : '')
@@ -139,7 +139,7 @@ async function openInfo(id, push = true) {
       <div class="rowx">${tagOf(v)}<span class="btns"><button class="close" data-share="${esc(v.id)}">分享</button><button class="close" data-close>關閉</button></span></div>
       <h1>${esc(v.name)}</h1>
       <p class="meta">${where(v, true)}<br>${esc(v.address)}</p>
-      <a class="go" href="${href(v.gmaps)}" target="_blank" rel="noopener">GOOGLE MAPS →</a>
+      <a class="go" href="${href(v.mapUrl)}" target="_blank" rel="noopener">${esc(v.mapName)} →</a>
     </div>
     <div class="isec"><h3>${esc(who)}寫了什麼${mine.length ? `・${mine.length} 則` : ''}</h3>${mine.length ? mine.map((p) => `
       <div class="post ${p.about ? '' : 'ctx'}">
