@@ -187,6 +187,7 @@ function openAbout(push = true) {
     </div>
     <div class="isec"><h3>致謝</h3>
       <p class="para">謝謝${esc(who)}（@${esc(account)}）把吃過的店一家家寫下來，這張地圖上的每一個點，都來自這些分享。</p>
+      <p class="para">謝謝 Xin 最早把這些店整理成<a href="https://2xin15.github.io/lala-food/" target="_blank" rel="noopener">一張地圖</a>，餓鬼地圖是從那裡開始的。</p>
       <p class="para">謝謝在留言區推店、補充的每一位網友。</p>
       <p class="para">底圖來自 OpenStreetMap 的貢獻者與 OpenFreeMap。</p>
     </div>
