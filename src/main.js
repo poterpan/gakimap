@@ -26,7 +26,7 @@ const updated = meta.generated_at.slice(5, 10).replace('-', '/');
 // pinned: the city was picked from the header, so it stays selected until the map is moved by hand
 let on = new Set(['lala', 'want']), sort = 'near', rows = [], cur = null, city = cities[0].name, lock = false, pinned = false;
 
-const tagOf = (v) => `<span class="tag ${v.group === 'lala' ? '' : v.group}">${esc(v.status)}</span>`;
+const tagOf = (v) => `<span class="tag ${v.avoid ? 'avoid' : v.group === 'lala' ? '' : v.group}">${esc(v.status)}</span>`;
 const where = (v, withCity) => [withCity && shortCity(v.city), v.area || (!withCity && v.city), v.cat].filter(Boolean).map(esc).join('・');
 const inView = (v, slack = 0) => {
   const p = map.project([v.lng, v.lat]), c = map.getContainer(), d = pad();
@@ -189,7 +189,7 @@ function openAbout(push = true) {
       <a class="golist" href="${GMAPS_LIST}" target="_blank" rel="noopener">打開 Google Maps 清單 ↗</a>
     </div>
     <div class="isec"><h3>地圖上的點</h3><div class="legend">
-      <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦</span></div>
+      <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦。吃過但不推的，卡片標「避雷」</span></div>
       <div><i class="dot want"></i><b>想去</b><span>${esc(who)}存進想去清單，還沒吃</span></div>
       <div><i class="dot crowd"></i><b>網友推薦</b><span>留言區網友推的店。預設不顯示，按「網友推薦」打開</span></div>
     </div></div>
