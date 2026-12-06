@@ -23,7 +23,8 @@ const areas = areaIndex(all);
 const areaList = [...areas.values()].sort((a, b) => b.vs.length - a.vs.length);
 const updated = meta.generated_at.slice(5, 10).replace('-', '/');
 
-let on = new Set(['lala', 'want']), sort = 'near', rows = [], cur = null, city = cities[0].name, lock = false;
+// pinned: the city was picked from the header, so it stays selected until the map is moved by hand
+let on = new Set(['lala', 'want']), sort = 'near', rows = [], cur = null, city = cities[0].name, lock = false, pinned = false;
 
 const tagOf = (v) => `<span class="tag ${v.group === 'lala' ? '' : v.group}">${esc(v.status)}</span>`;
 const where = (v, withCity) => [withCity && shortCity(v.city), v.area || (!withCity && v.city), v.cat].filter(Boolean).map(esc).join('・');
@@ -42,15 +43,22 @@ function refresh() {
   const tally = {};
   for (const v of rows) tally[v.city] = (tally[v.city] || 0) + 1;
   const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
-  if (top && cities.some((x) => x.name === top[0])) city = top[0];
+  if (!pinned && top && cities.some((x) => x.name === top[0])) city = top[0];
   if (!rows.some((v) => v.id === cur)) cur = rows[0]?.id || null;
   render();
 }
 
 function render() {
-  $('#cities').innerHTML = cities.map(({ name }) => `<button data-c="${esc(name)}" aria-selected="${name === city}">${esc(shortCity(name))}<sup>${all.filter((v) => v.city === name && on.has(v.group)).length}</sup></button>`).join('');
-  const sel = $('#cities [aria-selected=true]');
-  if (sel) $('#cities').scrollLeft = sel.offsetLeft - 18;
+  // the header keeps its scroll position; it only moves if the selected city is out of sight
+  const nav = $('#cities'), x = nav.scrollLeft;
+  nav.innerHTML = cities.map(({ name }) => `<button data-c="${esc(name)}" aria-selected="${name === city}">${esc(shortCity(name))}<sup>${all.filter((v) => v.city === name && on.has(v.group)).length}</sup></button>`).join('');
+  nav.scrollLeft = x;
+  const sel = nav.querySelector('[aria-selected=true]');
+  if (sel) {
+    const r = sel.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    if (r.left < n.left) nav.scrollLeft -= n.left - r.left + 18;
+    else if (r.right > n.right) nav.scrollLeft += r.right - n.right + 18;
+  }
   $('#bar').innerHTML = Object.entries(GROUPS).map(([g, t]) => `<button data-g="${g}" aria-pressed="${on.has(g)}">${t}</button>`).join('') + `<button id="list-open">清單<span>${rows.length}</span></button>`;
   $('#rail').innerHTML = rows.length ? rows.slice(0, 40).map((v) => `
     <article class="card ${v.id === cur ? 'on' : ''}" data-id="${esc(v.id)}">
@@ -101,7 +109,7 @@ function scrollToCard(id) {
   setTimeout(() => (lock = false), 600);
 }
 // Jump somewhere and rebuild the list from the new view.
-const jump = (fn) => fn({ refresh: true });
+const jump = (fn, pin = false) => { pinned = pin; fn({ refresh: true }); };
 function showVenue(v, zoom = 15.5) {
   if (!on.has(v.group)) { on.add(v.group); map.showGroups(on); }
   cur = v.id;
@@ -267,7 +275,7 @@ const map = await makeMap('map', all, {
 map.setPadding({ ...pad(), left: 0, right: 0 });
 map.showGroups(on);
 // A finger on the map, or an explicit jump, rebuilds the list. Swiping cards does not.
-map.on('moveend', (e) => { if (e.originalEvent) cur = null; if (e.originalEvent || e.refresh) refresh(); });
+map.on('moveend', (e) => { if (e.originalEvent) { cur = null; pinned = false; } if (e.originalEvent || e.refresh) refresh(); });
 wide.addEventListener('change', () => { map.setPadding({ ...pad(), left: 0, right: 0 }); map.resize(); refresh(); });
 refresh();
 route();
@@ -284,7 +292,7 @@ document.addEventListener('click', (e) => {
   if (d.info) openInfo(d.info);
   else if (d.share) share(byId.get(d.share));
   else if ('more' in d) { t.closest('.post').querySelector('.txt').classList.remove('clip'); t.remove(); }
-  else if (d.c) { city = d.c; cur = null; jump((ev) => map.jumpTo({ center: cities.find((x) => x.name === city).center, zoom: 13 }, ev)); }
+  else if (d.c) { city = d.c; cur = null; jump((ev) => map.jumpTo({ center: cities.find((x) => x.name === city).center, zoom: 13 }, ev), true); }
   else if (d.g) { on.has(d.g) && on.size > 1 ? on.delete(d.g) : on.add(d.g); map.showGroups(on); refresh(); }
   else if (t.id === 'about-open') openAbout();
   else if (t.id === 'locate') locate();
