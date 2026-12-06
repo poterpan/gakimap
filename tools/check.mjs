@@ -48,13 +48,13 @@ ok('deep link: opens that shop', await p.evaluate(() => document.querySelector('
 ok('deep link: page title is the shop', (await p.title()).includes('富霸王'));
 await p.close();
 
-// ---- a mainland shop (Amap): the button says so and asks the phone to open the Amap app
+// ---- a mainland shop (Amap): the button says so and goes through Amap's share-link address
 p = await open('/', { width: 390, height: 844, deviceScaleFactor: 2 });
 const amapId = await p.evaluate(() => __gaki.find('朱富贵火锅'));
 await p.close();
 p = await open('/v/' + encodeURIComponent(amapId), { width: 390, height: 844, deviceScaleFactor: 2 });
 const go = await p.evaluate(() => { const a = document.querySelector('#info .go'); return { text: a.textContent, href: a.href }; });
-ok('amap shop: button and link', go.text.includes('高德地圖') && /^https:\/\/uri\.amap\.com\/poidetail\?poiid=.+&callnative=1/.test(go.href), JSON.stringify(go));
+ok('amap shop: button and link', go.text.includes('高德地圖') && /^https:\/\/wb\.amap\.com\/\?p=B0/.test(go.href), JSON.stringify(go));
 await p.close();
 
 // ---- wide screen
