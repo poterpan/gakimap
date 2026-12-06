@@ -33,7 +33,7 @@
 
   <header class="top">
     <div class="brand">
-      <b><svg class="mark" viewBox="20 18 140 144" aria-hidden="true"><g transform="translate(10 10)"><path d="M80 13 C45 13 23 36 23 66 C23 99 80 147 80 147 C80 147 137 99 137 66 C137 36 115 13 80 13Z" fill="#FFD23F"/><g fill="#131210"><ellipse cx="58" cy="53" rx="7" ry="10"/><ellipse cx="102" cy="53" rx="7" ry="10"/><path d="M52 75 Q80 85 108 72 Q114 70 112 79 C108 99 95 110 80 110 C64 110 52 98 47 81 Q45 73 52 75Z"/></g><path d="M76 104 C77 94 89 87 104 91 C98 100 88 106 76 104Z" fill="#FFD23F"/></g></svg>餓鬼地圖</b>
+      <button class="logo" id="about-open" aria-label="關於餓鬼地圖"><svg class="mark" viewBox="20 18 140 144" aria-hidden="true"><g transform="translate(10 10)"><path d="M80 13 C45 13 23 36 23 66 C23 99 80 147 80 147 C80 147 137 99 137 66 C137 36 115 13 80 13Z" fill="#FFD23F"/><g fill="#131210"><ellipse cx="58" cy="53" rx="7" ry="10"/><ellipse cx="102" cy="53" rx="7" ry="10"/><path d="M52 75 Q80 85 108 72 Q114 70 112 79 C108 99 95 110 80 110 C64 110 52 98 47 81 Q45 73 52 75Z"/></g><path d="M76 104 C77 94 89 87 104 91 C98 100 88 106 76 104Z" fill="#FFD23F"/></g></svg>餓鬼地圖</button>
       <button id="find-open"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m21 21-5-5"/></svg>找店・找地區</button>
     </div>
     <nav class="cities" id="cities" aria-label="縣市"></nav>
@@ -55,6 +55,7 @@
     <div class="scroll" id="l-rows"></div>
   </section>
   <section class="layer" id="info" aria-label="店家資訊"><div class="scroll" id="i-body"></div></section>
+  <section class="layer" id="about" aria-label="關於餓鬼地圖"><div class="scroll" id="a-body"></div></section>
   <section class="layer" id="find" aria-label="搜尋">
     <div class="fhead"><input id="q" type="text" inputmode="search" placeholder="店名、地區、想吃的" autocomplete="off" enterkeyhint="search"><button class="close" data-close>取消</button></div>
     <div class="scroll" id="f-rows"></div>

@@ -81,7 +81,7 @@ function renderList() {
       <span class="meta">${tagOf(v)}${where(v)}</span>
       ${v.quote ? `<span class="q">「${esc(v.quote.text)}」</span>` : ''}
     </button>`).join('') : `<p class="none">這一帶還沒有店。移動地圖，或打開更多類別。</p>`)
-    + `<p class="foot">整理自 @${esc(account)} 在 Threads 的公開貼文與留言。<br>地圖 © OpenStreetMap contributors・OpenFreeMap</p>`;
+    + `<p class="foot">整理自 @${esc(account)} 在 Threads 的公開貼文與留言。<a href="/about" data-about>關於餓鬼地圖</a><br>地圖 © OpenStreetMap contributors・OpenFreeMap</p>`;
 }
 
 // Highlight a venue; move the map only if its dot is out of sight.
@@ -157,12 +157,52 @@ async function openInfo(id, push = true) {
   document.title = `${v.name}｜${SITE}`;
   if (push && location.pathname !== urlOf(id)) history.pushState({ v: id }, '', urlOf(id));
 }
+// ---------- about: what the dots mean, where the data comes from; its own URL like a venue
+const REPO = 'https://github.com/poterpan/gakimap';
+// The person who runs the site: corrections and tips go here.
+const MAKER = { handle: '_bbbj.18', url: 'https://www.threads.com/@_bbbj.18' };
+function openAbout(push = true) {
+  const n = (g) => all.filter((v) => v.group === g).length;
+  const mark = $('.brand .mark').outerHTML;
+  $('#a-body').innerHTML = `
+    <div class="ahead">
+      <div class="rowx"><button class="close" data-close>回地圖</button></div>
+      ${mark}
+      <h1>${SITE}</h1>
+      <p class="sub">脆友幫你吃</p>
+      <p class="lead">把 Threads 上有人真的吃過、推薦過的店放上地圖。每家店都附上原本的貼文，想去就一鍵開地圖。</p>
+    </div>
+    <div class="isec"><h3>地圖上的點</h3><div class="legend">
+      <div><i class="dot lala"></i><b>吃過・推薦</b><span>${esc(who)}自己吃過，或說過推薦</span></div>
+      <div><i class="dot want"></i><b>想去</b><span>${esc(who)}存進想去清單，還沒吃</span></div>
+      <div><i class="dot crowd"></i><b>網友推薦</b><span>留言區網友推的店。預設不顯示，按「網友推薦」打開</span></div>
+    </div></div>
+    <div class="isec"><h3>資料從哪來</h3>
+      <div class="big"><div><b>${n('lala')}</b>吃過・推薦</div><div><b>${n('want')}</b>想去</div><div><b>${n('crowd')}</b>網友推薦</div></div>
+      <p class="para">目前收錄${esc(who)}（<a href="https://www.threads.com/@${esc(account)}" target="_blank" rel="noopener">@${esc(account)}</a>）在 Threads 的公開貼文與留言回覆，每天自動更新，最近一次是 ${updated}。</p>
+      <p class="para">店名是程式從貼文裡認出來、再到地圖上比對的，偶爾會認錯或漏掉。以原文為準。</p>
+    </div>
+    <div class="isec"><h3>店認錯了、收掉了</h3>
+      <p class="para">到 Threads 找 <a href="${MAKER.url}" target="_blank" rel="noopener">@${MAKER.handle}</a>，私訊或留言都可以，附上店名和哪裡不對就好。</p>
+    </div>
+    <div class="isec"><h3>致謝</h3>
+      <p class="para">謝謝饕餮熊（@${esc(account)}）一家一家寫下吃過的店，還有留言區每一位推店、補充的網友。</p>
+      <p class="para">也謝謝 Xin，這些店最早就是 Xin 整理成<a href="https://2xin15.github.io/lala-food/" target="_blank" rel="noopener">一張地圖</a>的。</p>
+      <p class="para">底圖來自 OpenStreetMap 的貢獻者與 OpenFreeMap。</p>
+    </div>
+    <p class="afoot">由 <a href="${MAKER.url}" target="_blank" rel="noopener">@${MAKER.handle}</a> 製作。<br>貼文的著作權屬於原作者，這裡只引用片段，並連回 Threads 原文。<br>地圖 © OpenStreetMap contributors・OpenFreeMap<br>程式碼以 MIT 授權公開在 <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>。</p>`;
+  $('#a-body').scrollTop = 0;
+  $('#about').classList.add('on');
+  document.title = `關於｜${SITE}`;
+  if (push && location.pathname !== '/about') history.pushState({ about: 1 }, '', '/about');
+}
 function closeLayers(push = true) {
   document.querySelectorAll('.layer').forEach((l) => l.classList.remove('on'));
   document.title = `${SITE}｜脆友幫你吃`;
   if (push && location.pathname !== '/') history.pushState(null, '', '/');
 }
 function route() {
+  if (location.pathname.replace(/\/$/, '') === '/about') { document.querySelectorAll('.layer').forEach((l) => l.id !== 'about' && l.classList.remove('on')); return openAbout(false); }
   const id = location.pathname.startsWith('/v/') && decodeURIComponent(location.pathname.slice(3).replace(/\/$/, ''));
   const v = id && byId.get(id);
   if (!v) return closeLayers(false);
@@ -232,6 +272,7 @@ refresh();
 route();
 
 document.addEventListener('click', (e) => {
+  if (e.target.closest('a[data-about]')) { e.preventDefault(); return openAbout(); }
   const t = e.target.closest('button');
   if (!t) {
     const card = !e.target.closest('a') && e.target.closest('.card[data-id]');
@@ -244,6 +285,7 @@ document.addEventListener('click', (e) => {
   else if ('more' in d) { t.closest('.post').querySelector('.txt').classList.remove('clip'); t.remove(); }
   else if (d.c) { city = d.c; cur = null; jump((ev) => map.jumpTo({ center: cities.find((x) => x.name === city).center, zoom: 13 }, ev)); }
   else if (d.g) { on.has(d.g) && on.size > 1 ? on.delete(d.g) : on.add(d.g); map.showGroups(on); refresh(); }
+  else if (t.id === 'about-open') openAbout();
   else if (t.id === 'locate') locate();
   else if (t.id === 'list-open') { renderList(); $('#l-rows').scrollTop = 0; $('#list').classList.add('on'); }
   else if (t.id === 'find-open') { $('#q').value = ''; renderFind(); $('#find').classList.add('on'); setTimeout(() => $('#q').focus(), 320); }
