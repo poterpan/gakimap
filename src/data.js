@@ -17,6 +17,36 @@ const get = async (name) => {
   return r.json();
 };
 
+// Where the main button goes. Google by place_id. Amap (mainland China) by its POI id:
+// - iPhone/iPad: the https link Amap registers with Apple (wap.amap.com/callnative/*), wrapping the
+//   amapuri://viewPOIDetail scheme Amap's own mobile site uses. It opens the app straight away
+//   (tested from Safari and the Threads in-app browser, app cold-started), or the App Store if the app
+//   is missing, so the info card also offers the web page (mapWeb). Avoid wb.amap.com: in Safari it first fires the legacy iosamap://poiid? scheme, on which
+//   a cold-started app hangs; and m.amap.com pages can stop at a captcha.
+// - elsewhere: Amap's documented URI API (callnative=1 tries the app on Android; desktop gets the web map).
+// Anything else: the feed's own link.
+const IOS = typeof navigator !== 'undefined'
+  && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+// encodeURIComponent leaves !'()* alone; encode them too, as in the link tested on a phone
+const enc = (x) => encodeURIComponent(x).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+// Web page for a POI: the documented URI API. Tested on an iPhone without the app: the shop shows,
+// with a button into the app.
+const amapWeb = (id) => `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(id)}&src=gakimap`;
+const amapLink = (id, name) => {
+  if (!IOS) return `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(id)}&callnative=1&src=gakimap`;
+  const scheme = `amapuri://viewPOIDetail?poiid=${enc(id)}&poiname=${enc(name)}&sourceApplication=gakimap`;
+  return `https://wap.amap.com/callnative/appstore.html?schema=${enc(scheme)}`;
+};
+const mapLink = (v) => v.place_id
+  ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name)}&query_place_id=${encodeURIComponent(v.place_id)}`, mapName: 'GOOGLE MAPS' }
+  : v.amap_id
+    ? { mapUrl: amapLink(v.amap_id, v.name), mapName: '高德地圖', mapWeb: IOS ? amapWeb(v.amap_id) : null }
+    : { mapUrl: v.maps_url, mapName: /amap\.com/.test(v.maps_url || '') ? '高德地圖' : 'GOOGLE MAPS' };
+
+// 新竹市/新竹縣 and 嘉義市/嘉義縣 would both shorten to the same two characters.
+const SAME_STEM = new Set(['新竹', '嘉義']);
+export const shortCity = (c) => { const s = String(c || '').replace(/[市縣]$/, ''); return SAME_STEM.has(s) ? c : s; };
+
 const district = (address) => address.match(/[市縣]([^\d市縣]{1,3}?[區鄉鎮市])/)?.[1] || '';
 
 export async function loadFeed() {
@@ -39,9 +69,7 @@ export async function loadFeed() {
         cat: v.category === '其他美食' ? '' : v.category.split('・')[0],
         dishes: [...new Set([...(v.items || []), ...community.items])],
         quote: quotes[0] || null,
-        gmaps: v.place_id
-          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name)}&query_place_id=${v.place_id}`
-          : v.maps_url,
+        ...mapLink(v),
       };
     });
   return { venues, meta, account, who };

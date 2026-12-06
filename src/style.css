@@ -96,6 +96,7 @@ a { color:inherit; text-decoration:none; }
 .ihead .btns { display:flex; gap:6px; }
 .ihead h1 { font-weight:900; font-size:30px; line-height:1.2; margin-top:12px; }
 .ihead .meta { font-size:13px; color:var(--mute); margin-top:6px; }
+.ihead .web { display:block; margin-top:10px; text-align:center; font-size:13px; color:var(--mute); text-decoration:underline; text-underline-offset:3px; }
 .ihead .go { display:block; margin-top:16px; text-align:center; padding:13px; font-weight:900; font-size:15px; background:var(--yel); color:#131210; letter-spacing:.02em; }
 .isec { padding:20px 18px 4px; }
 .isec > h3 { font-size:11.5px; letter-spacing:.2em; color:var(--mute); font-weight:500; margin-bottom:12px; }
