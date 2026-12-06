@@ -6,14 +6,17 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // any path that is not a file gets index.html; /v/* goes through the Worker first for link previews
+    // any path that is not a file gets index.html. These go through the Worker first: it writes each
+    // page's text and meta tags into the HTML (link previews, search engines) and builds the text files
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/v/*"]
+    "run_worker_first": ["/", "/about", "/about/", "/v/*", "/robots.txt", "/sitemap.xml", "/llms.txt"]
   },
   // gakimap.com is production only; branch builds get a workers.dev URL (preview_urls below)
   "routes": [{ "pattern": "gakimap.com", "custom_domain": true, "previews_enabled": false }],
   "preview_urls": true,
   "observability": { "enabled": true },
+  // the Worker keys its cache by version id (worker/index.js cached)
+  "version_metadata": { "binding": "VERSION" },
   // needed for `wrangler preview`, which Cloudflare runs for every branch other than main
   "previews": {}
 }
