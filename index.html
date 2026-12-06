@@ -22,6 +22,8 @@
 <meta name="apple-mobile-web-app-title" content="餓鬼地圖">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:locale" content="zh_TW">
+<link rel="canonical" href="https://gakimap.com/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","@id":"https://gakimap.com/#website","name":"餓鬼地圖","alternateName":"脆友幫你吃","url":"https://gakimap.com/","inLanguage":"zh-Hant","description":"把脆友真的吃過、推薦過的店放上地圖。看他們原本怎麼說，一鍵開 Google Maps。"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap" rel="stylesheet">
@@ -60,6 +62,8 @@
     <div class="fhead"><input id="q" type="text" inputmode="search" placeholder="店名、地區、想吃的" autocomplete="off" enterkeyhint="search"><button class="close" data-close>取消</button></div>
     <div class="scroll" id="f-rows"></div>
   </section>
+  <!-- filled by the Worker on / for crawlers that don't run JavaScript; the app never opens it -->
+  <section class="layer" id="index" aria-label="店家索引"><div class="scroll" id="x-body"></div></section>
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script type="module" src="/src/main.js"></script>

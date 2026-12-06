@@ -18,6 +18,8 @@ https://gakimap.com 的前端。把 Threads 上有人吃過、推薦過的店放
 | 對線上跑同一套檢查 | `node tools/check.mjs https://gakimap.com` |
 | 重產分享預覽圖 | `node tools/og.mjs`（讀 `tools/og.html`，寫 `public/og.png`） |
 
+爬蟲看到的內容要用 `npm run worker:dev` 再 `curl` 檢查（`vite preview` 不跑 Worker）。
+
 `tools/check.mjs` 用本機的 Google Chrome 無頭模式，跑手機尺寸、直接開店家網址、寬螢幕三種情況。
 它測不到：真手指的手勢、定位、系統分享選單、Threads 內建瀏覽器。這些要請使用者用手機確認。
 
@@ -28,7 +30,9 @@ https://gakimap.com 的前端。把 Threads 上有人吃過、推薦過的店放
 - `src/map.js`　MapLibre 地圖、把 OpenFreeMap 底圖重新上色、店家圓點
 - `src/main.js`　所有畫面與互動（清單、卡片、資訊卡、搜尋、定位、網址路由）
 - `src/style.css`　樣式；`@media (min-width:900px)` 以下是寬螢幕的兩欄排法
-- `worker/index.js`　只處理 `/v/*`：店家網址被分享時，把店名寫進預覽用的標籤
+- `worker/index.js`　只處理 `wrangler.jsonc` 的 `run_worker_first` 列的路徑（`/`、`/about`、`/v/*`、`robots.txt`、`sitemap.xml`、`llms.txt`）：
+  把每頁的標題、描述、canonical、結構化資料和純文字內容寫進 HTML，給連結預覽、搜尋引擎和不跑 JavaScript 的 AI 爬蟲看。
+  文字放在使用者看不到的 layer（`#i-body`、`#a-body`、`#x-body`），app 載入後會蓋掉。店家狀態的判斷照抄 `src/data.js`，改一邊要改另一邊
 - `wrangler.jsonc`　Cloudflare Worker 設定（靜態檔案、網域、分支預覽）
 - `brand/`　logo 原始檔；`public/` 裡的圖示都由它產生
 
