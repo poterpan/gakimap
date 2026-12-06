@@ -88,12 +88,22 @@ export const fmtKm = (d) => (d < 1 ? `${Math.max(1, Math.round(d * 100)) * 10} �
 
 const median = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1];
 
-// The cities worth a spot in the header: enough shops, and a centre taken from where the shops are.
+// The cities worth a spot in the header: enough shops, and a centre where that city's shops are the
+// majority of what is around. (A plain median puts 新北 next to 台北, where the view fills with 台北 shops.)
 export function cityIndex(venues, max = 8) {
   const by = {};
   for (const v of venues) if (v.city && v.city !== '其他') (by[v.city] ||= []).push(v);
-  return Object.entries(by).sort((a, b) => b[1].length - a[1].length).slice(0, max)
-    .map(([name, vs]) => ({ name, center: [median(vs.map((v) => v.lng)), median(vs.map((v) => v.lat))] }));
+  return Object.entries(by).sort((a, b) => b[1].length - a[1].length).slice(0, max).map(([name, vs]) => {
+    const near = (c) => venues.filter((v) => km(c, v) < 2);
+    let best = vs[0], score = -Infinity;
+    for (const c of vs) {
+      const around = near(c), own = around.filter((v) => v.city === name).length;
+      const s = own - 2 * (around.length - own);
+      if (s > score) { score = s; best = c; }
+    }
+    const cluster = near(best).filter((v) => v.city === name);
+    return { name, center: [median(cluster.map((v) => v.lng)), median(cluster.map((v) => v.lat))] };
+  });
 }
 
 // Districts, for search: 中山區 / 台北市 / 51 家
