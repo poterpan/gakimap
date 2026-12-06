@@ -159,6 +159,8 @@ async function openInfo(id, push = true) {
 }
 // ---------- about: what the dots mean, where the data comes from; its own URL like a venue
 const REPO = 'https://github.com/poterpan/gakimap';
+// The person who runs the site: corrections and tips go here.
+const MAKER = { handle: '_bbbj.18', url: 'https://www.threads.com/@_bbbj.18' };
 function openAbout(push = true) {
   const n = (g) => all.filter((v) => v.group === g).length;
   const mark = $('.brand .mark').outerHTML;
@@ -181,9 +183,14 @@ function openAbout(push = true) {
       <p class="para">店名是程式從貼文裡認出來、再到地圖上比對的，偶爾會認錯或漏掉。以原文為準。</p>
     </div>
     <div class="isec"><h3>店認錯了、收掉了</h3>
-      <p class="para">歡迎到 <a href="${REPO}/issues" target="_blank" rel="noopener">GitHub</a> 告訴我們，附上店名和哪裡不對就好。</p>
+      <p class="para">到 Threads 找 <a href="${MAKER.url}" target="_blank" rel="noopener">@${MAKER.handle}</a>，私訊或留言都可以，附上店名和哪裡不對就好。</p>
     </div>
-    <p class="afoot">貼文的著作權屬於原作者，這裡只引用片段，並連回 Threads 原文。<br>地圖 © OpenStreetMap contributors・OpenFreeMap<br>程式碼以 MIT 授權公開在 <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>。</p>`;
+    <div class="isec"><h3>致謝</h3>
+      <p class="para">謝謝${esc(who)}（@${esc(account)}）把吃過的店一家家寫下來，這張地圖上的每一個點，都來自這些分享。</p>
+      <p class="para">謝謝在留言區推店、補充的每一位網友。</p>
+      <p class="para">底圖來自 OpenStreetMap 的貢獻者與 OpenFreeMap。</p>
+    </div>
+    <p class="afoot">由 <a href="${MAKER.url}" target="_blank" rel="noopener">@${MAKER.handle}</a> 製作。<br>貼文的著作權屬於原作者，這裡只引用片段，並連回 Threads 原文。<br>地圖 © OpenStreetMap contributors・OpenFreeMap<br>程式碼以 MIT 授權公開在 <a href="${REPO}" target="_blank" rel="noopener">GitHub</a>。</p>`;
   $('#a-body').scrollTop = 0;
   $('#about').classList.add('on');
   document.title = `關於｜${SITE}`;
